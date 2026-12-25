@@ -2,7 +2,7 @@
   "id": "cpr-neon-market",
   "title": "Neon Market: Themed Shops for Cyberpunk RED",
   "description": "Full-screen, themed shop encounters for the Cyberpunk RED - CORE system. Put a clerk on stage, stock the shelves by drag and drop, and run GM-mediated eurobuck trades with buy, sell and buyback.",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "authors": [
     {
       "name": "Neon Market contributors"
@@ -24,6 +24,14 @@
       }
     ],
     "recommends": [
+      {
+        "id": "cpr-neon-vehicles",
+        "type": "module",
+        "reason": "Tech shops repair and upgrade its vehicles: SDP, plating, bulletproof glass and critical injuries.",
+        "compatibility": {
+          "minimum": "1.0.0"
+        }
+      },
       {
         "id": "cpr-neon-at-home",
         "type": "module",

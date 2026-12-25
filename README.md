@@ -199,7 +199,7 @@ ranks (*Fill from this actor* reads them), and on *Blueprints* drag in what they
 | Job | Tech's check | Price (default) | Effect |
 | --- | --- | --- | --- |
 | Repair | The item's repair skill + Field Expertise, DV by price category (9 to 29) | Labor by price category | Back to perfect: clears Neon At Home's Damaged, Destroyed and malfunction, restores armor SP and shield HP. |
-| Repair a vehicle | Land/Sea/Air Vehicle Tech + Field Expertise, DV9/13/17 by damage | 50 / 100 / 500eb | MMuton vehicle: SDP to full, plating SP, bulletproof glass, vehicle critical injuries cleared. |
+| Repair a vehicle | Land/Sea/Air Vehicle Tech (Basic Tech for a bicycle, Weaponstech for powered armor) + Field Expertise, DV9/13/17 by damage | 50 / 100 / 500eb | Vehicle actor: SDP to full, plating SP, bulletproof glass, vehicle critical injuries cleared. |
 | Upgrade | Repair skill + Upgrade Expertise, DV by price category | Materials (the item's category) + labor | One per item, from the book's list. Lower Humanity Loss (rolls the 1d6), +1 slot, Excellent Quality, concealable and +1 SP are applied; Simplify halves later repair times; exotic and vehicle upgrades are recorded for the GM. |
 | Fabricate | Repair skill + Fabrication Expertise, DV by price category | Materials (one category lower) + labor | The item is made and handed over. |
 | Install a Tech Upgrade | None by default (the Tech has done it before); optionally repair skill + Upgrade Expertise vs the upgrade's DV | Cost #1 (the item's category) + Cost #2 (the upgrade's heat) + 50% labor | The upgrade is recorded as the item's one upgrade and written into its description for the GM to apply. |
@@ -245,9 +245,10 @@ the customer's gear it marks Damaged, Destroyed or malfunctioning (hidden damage
 repair sets it working again through Neon At Home's own API. Destroyed Beyond Repair can't be fixed.
 Without it, repairs cover armor and vehicles only.
 
-**With MMuton's Vehicle Actor Sheet** (which has no Foundry V13 release yet; without it this part stays out of the way), the vehicles a customer's player owns show up for repair and
-upgrades, along with the damaged weapons and upgrades mounted on them. Land, sea or air comes from the
-pilot skills on the vehicle's seats.
+**With Neon Vehicles** (or the older MMuton's Vehicle Actor Sheet), the vehicles a customer's player owns show up for
+repair and upgrades, along with the damaged weapons and upgrades mounted on them. A vehicle they only have while
+driving it isn't theirs, and doesn't. The Tech's Skill goes by the vehicle's kind; the older sheet has none, so there it
+comes from the pilot skills on the seats. With neither module this part stays out of the way.
 
 GM calls the module leaves to you: how long the work takes in-world (the card says), the effect of the
 upgrades it only records, and what an invented item actually does (it starts as a plain item at its price).
@@ -316,7 +317,7 @@ renames one degrades to "no data" rather than breaking a trade. After a system u
 | Upgrades | `system.installedItems.slots`, `system.quality`, `system.concealable.concealable`, `system.bodyLocation.sp` / `headLocation.sp`, `system.humanityLoss.roll` / `static` | Changed by Maker upgrades. |
 | Armor damage | `system.bodyLocation.ablation`, `headLocation.ablation`, `shieldHitPoints`, `system.externalData.currentArmorBody/Head` | Reset by repairs. |
 | Neon At Home | `flags.cpr-neon-at-home.item` condition, malfunction, hidden, maint.kind; `api.setCondition()` | Repairs go through its API. |
-| MMuton's vehicles | Sheet class `mmutons-cyberpunk-red-vas.*`, `flags.mmutons-cyberpunk-red-vas.positions` (glassHp, skills), HP as SDP | Vehicle repairs. |
+| Vehicles | Neon Vehicles' API, or the older sheet's `flags.mmutons-cyberpunk-red-vas.positions` (glassHp, skills); HP as SDP. All in `scripts/vehicle-source.js` | Vehicle repairs. |
 
 ## Shops saved before 1.6.0
 

@@ -5,12 +5,13 @@ import { ShopSocket } from "../socket.js";
 import { ServiceRunner } from "../services/service-runner.js";
 import { getTech, saveTech, CATEGORIES, HEAT, HEATS, TUP_FITS, normalizeTup } from "./tech-data.js";
 import {
-  NAH_ID, VAS_ID, CATEGORY_EB, INVENTION_CATEGORIES, INVENTION_KINDS, MAKER_FLAG, UPGRADES,
-  repairNeeds, repairPlan, repairFee, vasDamage, vasRepairPlan, isVasVehicle, upgradesFor, upgradePlan,
+  NAH_ID, CATEGORY_EB, INVENTION_CATEGORIES, INVENTION_KINDS, MAKER_FLAG, UPGRADES,
+  repairNeeds, repairPlan, repairFee, vehicleActorDamage, vehicleActorRepairPlan, isVehicleActor, upgradesFor, upgradePlan,
   fabricatePlan, inventPlan, lowerHumanityFormula, chanceText
 } from "./tech-rules.js";
 import { tupFits, tupVisible, tupInstallPlan, inventTupPlan, kitTup, kitItemData, installedRecord, rollStock } from "./tups.js";
 import { formatEb } from "../shop-data.js";
+import { VehicleSource } from "../vehicle-source.js";
 
 const { deepClone, randomID } = foundry.utils;
 const L = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
@@ -21,9 +22,8 @@ export function nahApi() {
   return mod?.active && typeof mod.api?.setCondition === "function" ? mod.api : null;
 }
 
-export function vasActive() {
-  return !!game.modules.get(VAS_ID)?.active;
-}
+/** Is a vehicle sheet module on? */
+export const vehicleSheetActive = () => VehicleSource.active();
 
 /**
  * Tech shop jobs, run only on the active GM client. Each job is planned here; ServiceRunner prices
@@ -93,12 +93,12 @@ export class TechOps {
     return result.added;
   }
 
-  /** The actor a job works on: the customer, or a vehicle the user owns. */
+  /** The actor a job works on: the customer, or a vehicle the user owns (not one lent to them while they drive it). */
   static async #target(params, customer, user) {
     if (!params.actorUuid || params.actorUuid === customer.uuid) return customer;
     const actor = await fromUuid(params.actorUuid);
     if (!(actor instanceof Actor)) throw ServiceRunner.error("NEONMARKET.Error.BadActor");
-    if (!user.isGM && !actor.testUserPermission(user, "OWNER")) throw ServiceRunner.error("NEONMARKET.Error.NotOwner");
+    if (!user.isGM && (!actor.testUserPermission(user, "OWNER") || VehicleSource.isOnLoan(user, actor))) throw ServiceRunner.error("NEONMARKET.Error.NotOwner");
     return actor;
   }
 
@@ -123,10 +123,10 @@ export class TechOps {
 
       case "vehicle": {
         const vehicle = await this.#target(params, customer, user);
-        if (!isVasVehicle(vehicle)) throw ServiceRunner.error("NEONMARKET.Error.BadActor");
-        const damage = vasDamage(vehicle);
+        if (!isVehicleActor(vehicle)) throw ServiceRunner.error("NEONMARKET.Error.BadActor");
+        const damage = vehicleActorDamage(vehicle);
         if (!damage) throw ServiceRunner.error("NEONMARKET.Tech.Error.NothingToRepair");
-        const plan = vasRepairPlan(tech, vehicle, damage.level);
+        const plan = vehicleActorRepairPlan(tech, vehicle, damage.level);
         if (!plan) throw ServiceRunner.error("NEONMARKET.Tech.Error.NoSkill");
         return {
           title: `${L("NEONMARKET.Tech.Service.repair")}: ${vehicle.name}`,
@@ -139,15 +139,15 @@ export class TechOps {
 
       case "upgrade": {
         const owner = await this.#target(params, customer, user);
-        const vas = !params.itemId && isVasVehicle(owner);
-        const doc = vas ? owner : owner.items.get(params.itemId);
+        const ride = !params.itemId && isVehicleActor(owner);
+        const doc = ride ? owner : owner.items.get(params.itemId);
         if (!doc) throw ServiceRunner.error("NEONMARKET.Tech.Error.NothingToUpgrade");
-        const options = upgradesFor(doc, { vas });
+        const options = upgradesFor(doc, { ride });
         const option = params.upgrade;
         if (!options.includes(option)) throw ServiceRunner.error("NEONMARKET.Tech.Error.CantUpgrade", { item: doc.name });
         const note = String(params.note ?? "").trim().slice(0, 300);
         if (!UPGRADES[option].auto && !note) throw ServiceRunner.error("NEONMARKET.Tech.Error.NeedNote");
-        const plan = upgradePlan(tech, doc, { vas });
+        const plan = upgradePlan(tech, doc, { ride });
         if (!plan) throw ServiceRunner.error("NEONMARKET.Tech.Error.NoSkill");
         return {
           title: `${L(`NEONMARKET.Tech.Upgrade.${option}`)}: ${doc.name}`,
@@ -164,11 +164,11 @@ export class TechOps {
         const tup = kit ? kitTup(kit) : tech.tups.find((t) => t.id === params.tupId);
         if (!tup || (!kit && (!tup.install || !tupVisible(tup, customer, { gm: user.isGM })))) throw ServiceRunner.error("NEONMARKET.Tup.Error.Gone");
         const owner = await this.#target(params, customer, user);
-        const vas = !params.itemId && isVasVehicle(owner);
-        const doc = vas ? owner : owner.items.get(params.itemId);
+        const ride = !params.itemId && isVehicleActor(owner);
+        const doc = ride ? owner : owner.items.get(params.itemId);
         if (!doc) throw ServiceRunner.error("NEONMARKET.Tech.Error.NothingToUpgrade");
-        if (!tupFits(tup, doc, { vas })) throw ServiceRunner.error("NEONMARKET.Tup.Error.DoesntFit", { tup: tup.name, item: doc.name });
-        const plan = tupInstallPlan(tech, tup, doc, { vas, kit: !!kit });
+        if (!tupFits(tup, doc, { ride })) throw ServiceRunner.error("NEONMARKET.Tup.Error.DoesntFit", { tup: tup.name, item: doc.name });
+        const plan = tupInstallPlan(tech, tup, doc, { ride, kit: !!kit });
         if (!plan) throw ServiceRunner.error("NEONMARKET.Tech.Error.NoSkill");
         return {
           title: `${tup.name}: ${doc.name}`,
@@ -176,7 +176,7 @@ export class TechOps {
           fee: plan.labor,
           materials: plan.materials,
           time: timeText(plan),
-          apply: async () => this.#installTup(tup, doc, { vas, kit, customer, tech })
+          apply: async () => this.#installTup(tup, doc, { ride, kit, customer, tech })
         };
       }
 
@@ -353,7 +353,7 @@ export class TechOps {
     const shieldMax = Number(item.system?.shieldHitPoints?.max) || 0;
     if (shieldMax) update["system.shieldHitPoints.value"] = shieldMax;
     await item.update(update);
-    // The worn armor's SP is mirrored on the actor (CPR and MMuton's vehicle sheet both read it).
+    // The worn armor's SP is mirrored on the actor (CPR and the vehicle sheets read it).
     const ext = owner.system?.externalData ?? {};
     const sync = {};
     if (ext.currentArmorBody?.id === item.id) sync["system.externalData.currentArmorBody.value"] = Number(item.system.bodyLocation?.sp) || 0;
@@ -361,7 +361,7 @@ export class TechOps {
     if (Object.keys(sync).length) await owner.update(sync);
   }
 
-  /** A VAS vehicle to perfect condition: full SDP, armor, bulletproof glass, no critical injuries. */
+  /** A vehicle actor to perfect condition: full SDP, armor, bulletproof glass, no critical injuries. */
   static async #repairVehicle(vehicle, damage, tech, user) {
     const lines = [];
     if (damage.hp.value < damage.hp.max) {
@@ -372,11 +372,13 @@ export class TechOps {
     for (const armor of damage.armor) await this.#restoreArmor(vehicle, armor);
     if (damage.armor.length) lines.push(L("NEONMARKET.Tech.Result.Plating", { name: vehicle.name }));
     if (damage.glass.length) {
-      const positions = deepClone(foundry.utils.getProperty(vehicle, `flags.${VAS_ID}.positions`) ?? []);
-      for (const p of positions) if (p.bulletproofGlass) p.glassHp = p.glassHpMax;
-      // Not setFlag: Foundry refuses the scope of a module that isn't active.
-      await vehicle.update({ [`flags.${VAS_ID}.positions`]: positions });
-      lines.push(L("NEONMARKET.Tech.Result.Glass"));
+      let refused = null;
+      for (const seat of damage.glass) {
+        const done = await VehicleSource.setGlass(vehicle, seat.id, seat.glass.max);
+        if (!done.ok) refused = done;
+      }
+      if (refused) console.warn(`${MODULE_ID} | glass of ${vehicle.name}: ${refused.reason}`);
+      else lines.push(L("NEONMARKET.Tech.Result.Glass"));
     }
     if (damage.injuries.length) {
       await vehicle.deleteEmbeddedDocuments("Item", damage.injuries.map((i) => i.id));
@@ -386,10 +388,10 @@ export class TechOps {
   }
 
   /** Install a TUp: record it as the item's one upgrade and write it into the item's description. */
-  static async #installTup(tup, doc, { vas, kit, customer, tech }) {
+  static async #installTup(tup, doc, { ride, kit, customer, tech }) {
     const by = tech.identity.tech || tech.identity.name;
     await doc.setFlag(MODULE_ID, MAKER_FLAG, installedRecord(tup, by));
-    if (!vas && doc.system?.description) {
+    if (!ride && doc.system?.description) {
       const esc = Handlebars.escapeExpression;
       const line = `<p><strong>${esc(L("NEONMARKET.Tup.Installed", { name: tup.name }))}</strong> ${esc(tup.effect)}</p>`;
       await doc.update({ "system.description.value": `${line}${doc.system.description.value ?? ""}` });

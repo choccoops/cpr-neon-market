@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0
+
+Tech shops work on vehicles made with **Neon Vehicles**, our vehicle sheet for Foundry v13. Checked with unit tests; untested at a live table.
+
+- **Repairs and upgrades for Neon Vehicles' vehicles:** SDP, plating, bulletproof glass seat by seat, and critical injuries. SDP still gets its ledger line. Vehicles of the older vehicle sheet module work as before.
+- **The right Skill for the ride.** A bicycle takes Basic Tech and powered armor Weaponstech, instead of Land Vehicle Tech.
+- **Only your own vehicles.** A player with full access to a vehicle just because they're driving it can't have it repaired or upgraded as theirs, and it isn't listed.
+
 ## 1.7.0
 
 Purchases go through shops, and RED's item browser helps you find them.

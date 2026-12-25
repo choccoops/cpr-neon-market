@@ -574,7 +574,7 @@
       },
       "Empty": {
         "repair": "Nothing needs fixing.",
-        "repairNoNah": "Nothing needs fixing. Neon At Home tracks Damaged and Destroyed gear; without it, only ablated armor and VAS vehicles show here.",
+        "repairNoNah": "Nothing needs fixing. Neon At Home tracks Damaged and Destroyed gear; without it, only ablated armor and vehicles show here.",
         "upgrade": "Nothing here can take an upgrade.",
         "fabricate": "No blueprints yet. The GM adds them in the tech shop settings, and successful inventions land here.",
         "invent": "",
