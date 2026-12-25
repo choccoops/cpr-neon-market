@@ -1692,3 +1692,44 @@
 .neon-market .nm-tup-sells { display: flex; gap: 18px; }
 .neon-market .nm-empty-note { color: var(--nc-dim); font-style: italic; }
 .neon-market .nm-tup-effect { margin: 6px 0 10px; padding: 6px 10px; border-left: 2px solid var(--nm-accent-2); color: var(--nm-text, inherit); font-size: 13px; line-height: 1.45; }
+
+/* RED's "theme Foundry" option recolors every window; keep ours in our own colors. */
+.application.neon-market,
+.application.neon-market-dialog {
+  --background: var(--nc-bg);
+  --color-border: var(--nc-line);
+  --color-header-background: var(--nc-bg-2);
+  --color-text-primary: var(--nc-text);
+  --color-text-secondary: var(--nc-dim);
+  --color-text-emphatic: #fff;
+  --color-form-label: var(--nc-text);
+  --color-form-label-hover: var(--nc-cyan);
+  --color-form-hint: var(--nc-dim);
+  --color-form-hint-hover: var(--nc-text);
+}
+
+/* RED's item browser with buying turned off (see scripts/system-cart.js). */
+.nm-no-cart .cpr-browser-cart-purchase { display: none !important; }
+.nm-no-cart .cpr-browser-buy i::before { content: "\f54e"; } /* fa-store: the button finds shops now */
+
+/* Find in shops */
+.nm-finder .nm-finder-item { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 16px; }
+.nm-finder .nm-finder-item img { width: 40px; height: 40px; border: 0; object-fit: contain; }
+.nm-finder .nm-finder-list { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; }
+.nm-finder .nm-finder-list li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 4px; border-top: 1px solid var(--nc-line); }
+.nm-finder .nm-finder-list li.sold-out { opacity: 0.55; }
+.nm-finder .nm-finder-shop { flex: 1; min-width: 0; }
+.nm-finder .nm-finder-shop small { display: block; color: var(--nc-dim); }
+.nm-finder .nm-finder-price { color: var(--nc-cyan); white-space: nowrap; }
+.nm-finder .nm-finder-far { width: 110px; text-align: right; color: var(--nc-dim); }
+.nm-finder .nm-finder-list button {
+  width: 110px;
+  border: 1px solid var(--nc-line-2);
+  border-radius: 0;
+  background: var(--nc-bg-3);
+  color: var(--nc-text);
+  font-family: var(--nc-display);
+  font-size: 11px;
+  clip-path: var(--nc-notch-sm);
+}
+.nm-finder .nm-finder-list button:hover { border-color: var(--nc-cyan); color: var(--nc-cyan); }

@@ -372,9 +372,10 @@ export class TechOps {
     for (const armor of damage.armor) await this.#restoreArmor(vehicle, armor);
     if (damage.armor.length) lines.push(L("NEONMARKET.Tech.Result.Plating", { name: vehicle.name }));
     if (damage.glass.length) {
-      const positions = deepClone(vehicle.getFlag(VAS_ID, "positions") ?? []);
+      const positions = deepClone(foundry.utils.getProperty(vehicle, `flags.${VAS_ID}.positions`) ?? []);
       for (const p of positions) if (p.bulletproofGlass) p.glassHp = p.glassHpMax;
-      await vehicle.setFlag(VAS_ID, "positions", positions);
+      // Not setFlag: Foundry refuses the scope of a module that isn't active.
+      await vehicle.update({ [`flags.${VAS_ID}.positions`]: positions });
       lines.push(L("NEONMARKET.Tech.Result.Glass"));
     }
     if (damage.injuries.length) {

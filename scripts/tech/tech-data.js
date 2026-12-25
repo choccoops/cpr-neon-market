@@ -1,9 +1,11 @@
 import { MODULE_ID, THEMES, DEFAULT_THEME } from "../constants.js";
+import { migrateItemData } from "../item-migrate.js";
 
 const { mergeObject, deepClone } = foundry.utils;
 
 export const TECH_FLAG = "tech";
-export const TECH_SCHEMA = 1;
+/** 2: blueprints use RED 0.93's item data shape, converted when read. */
+export const TECH_SCHEMA = 2;
 
 /** The Tech's check bases (TECH + Skill), one per TECH skill that repairs something (CRB pp.140-142). */
 export const TECH_SKILLS = ["basicTech", "cybertech", "electronics", "weaponstech", "landVehicle", "seaVehicle", "airVehicle"];
@@ -91,6 +93,7 @@ export function normalizeTech(raw, actor) {
   t.blueprints = Array.isArray(t.blueprints) ? t.blueprints.filter((b) => b?.itemData?.name) : [];
   for (const b of t.blueprints) {
     b.id ||= foundry.utils.randomID(12);
+    migrateItemData(b.itemData);
     b.category = CATEGORIES.includes(b.category) ? b.category : "";
   }
   t.tups = Array.isArray(t.tups) ? t.tups.map(normalizeTup).filter(Boolean) : [];

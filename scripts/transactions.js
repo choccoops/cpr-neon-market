@@ -1,12 +1,20 @@
 import { MODULE_ID, LIMITS } from "./constants.js";
 import { Compat } from "./compat.js";
 import { CPR } from "./cpr-adapter.js";
+import { getTree } from "./item-migrate.js";
 import { ShopSocket } from "./socket.js";
 import {
-  getShop, saveShop, buyPrice, findEntry, entryName, sellPrice, buysItem, shopFunds, formatEb, newId
+  getShop, getRawShop, saveShop, buyPrice, findEntry, entryName, sellPrice, buysItem, shopFunds, formatEb, newId
 } from "./shop-data.js";
 
 const { deepClone } = foundry.utils;
+
+/**
+ * Put deleted items back exactly as they were, ids and installed upgrades included.
+ * cprIsMigrating makes CPRActor hand the data straight to Foundry: its normal path would
+ * duplicate every upgrade of a weapon, armor or clothing item that comes back with its upgrades.
+ */
+const RESTORE_OPTIONS = { keepId: true, cprIsMigrating: true, CPRsplitStack: true };
 
 /**
  * Transactions run only on the active GM client.
@@ -62,16 +70,12 @@ export class Transactions {
       total += unit * qty;
     }
 
-    const wealth = CPR.getWealth(buyer);
-    if (wealth < total) {
-      const err = new Error(game.i18n.format("NEONMARKET.Error.NotEnoughFunds", {
-        name: buyer.name, total: formatEb(total), wealth: formatEb(wealth)
-      }));
-      err.code = "noFunds";
-      throw err;
-    }
-
+    CPR.requireFunds(buyer, total);
+    const before = this.#stamp(shopActor);
     await this.#approve(user, "buy", { buyer, shop: original, lines, total });
+    // The GM may have taken minutes to answer: the wallet and the shop can both have changed.
+    CPR.requireFunds(buyer, total);
+    this.#requireUnchanged(shopActor, before);
 
     const shopName = original.identity.name;
     const summary = this.#summary(lines);
@@ -146,7 +150,14 @@ export class Transactions {
       throw new Error(game.i18n.format("NEONMARKET.Error.ShopBroke", { funds: formatEb(funds) }));
     }
 
+    const before = this.#stamp(shopActor);
     await this.#approve(user, "sell", { buyer: seller, shop: original, lines, total });
+    this.#requireUnchanged(shopActor, before);
+    for (const { item, units } of lines) {
+      if (!seller.items.get(item.id) || (units !== null && CPR.getAmount(item) < units)) {
+        throw new Error(game.i18n.localize("NEONMARKET.Error.CannotSell"));
+      }
+    }
 
     const shopName = original.identity.name;
     const summary = this.#summary(lines);
@@ -174,7 +185,7 @@ export class Transactions {
           const docs = [item, ...line.children];
           const data = docs.map((d) => d.toObject());
           await seller.deleteEmbeddedDocuments("Item", docs.map((d) => d.id));
-          undo.push(() => seller.createEmbeddedDocuments("Item", data, { keepId: true, createInstalled: false, CPRsplitStack: true }));
+          undo.push(() => seller.createEmbeddedDocuments("Item", data, RESTORE_OPTIONS));
         }
       }
       working.buyback = working.buyback.slice(0, LIMITS.maxBuyback);
@@ -216,6 +227,15 @@ export class Transactions {
     return { buyer, shopActor };
   }
 
+  static #stamp(shopActor) {
+    return JSON.stringify(getRawShop(shopActor));
+  }
+
+  /** Saving the priced copy over a shop edited meanwhile would undo the edit. */
+  static #requireUnchanged(shopActor, before) {
+    if (this.#stamp(shopActor) !== before) throw new Error(game.i18n.localize("NEONMARKET.Error.ShopChanged"));
+  }
+
   static #summary(lines) {
     const text = lines.map((l) => (l.qty > 1 ? `${l.name} x${l.qty}` : l.name)).join(", ");
     return text.length > 120 ? `${text.slice(0, 117)}...` : text;
@@ -225,19 +245,20 @@ export class Transactions {
    * Put purchased items on the actor and return an undo function.
    *
    * Stackables (ammo, clothing, drugs, gear) merge into an existing stack of the same
-   * name and type, like CPR's automaticallyStackItems. Anything carrying installed
-   * upgrades is created through CPRActor.createEmbeddedDocuments with its default
-   * context, which rebuilds the upgrades from flags.cprInstallTree.
+   * name and type, like CPR's automaticallyStackItems, unless a fashion module tells them apart. Anything carrying installed
+   * upgrades is created through CPRActor.createEmbeddedDocuments, which rebuilds
+   * the upgrades from flags["cyberpunk-red-core"].cprInstallTree.
    */
   static async #grant(actor, line, shopName) {
     const data = deepClone(line.itemData);
     foundry.utils.setProperty(data, `flags.${MODULE_ID}.source`, shopName);
-    const carriesUpgrades = !!data.flags?.cprInstallTree?.length;
+    const carriesUpgrades = CPR.isUpgraded(data);
 
     if (CPR.isStackable(data)) {
       const units = Math.max(1, line.units);
       const existing = carriesUpgrades ? null : actor.items.find((i) =>
-        i.type === data.type && i.name === data.name && CPR.isStackable(i) && !CPR.hasInstalled(i) && !CPR.isInstalled(i));
+        i.type === data.type && i.name === data.name && CPR.isStackable(i) && !CPR.hasInstalled(i) && !CPR.isInstalled(i)
+        && CPR.sameClothes(i, data));
       if (existing) {
         const before = CPR.getAmount(existing);
         await existing.update({ "system.amount": before + units });
@@ -252,13 +273,40 @@ export class Transactions {
   }
 
   static async #create(actor, dataList) {
-    const created = (await actor.createEmbeddedDocuments("Item", dataList)).filter((d) => d instanceof Item);
+    const before = new Set(actor.items.map((i) => i.id));
+    let created;
+    try {
+      // CPRsplitStack: merging into stacks is already done above, and CPR only does it with a sheet open.
+      const docs = await actor.createEmbeddedDocuments("Item", dataList, { createInstalled: true, CPRsplitStack: true });
+      created = docs.filter((d) => d instanceof Item);
+    } catch (err) {
+      // CPR creates the item first and its upgrades after, so a failure can leave part of it behind.
+      await this.#removeLeftovers(actor, before, dataList);
+      throw err;
+    }
     const ids = new Set();
     for (const doc of created) {
       ids.add(doc.id);
       for (const child of CPR.installedChildren(doc)) ids.add(child.id);
     }
     return () => actor.deleteEmbeddedDocuments("Item", [...ids].filter((id) => actor.items.has(id)));
+  }
+
+  /** Remove what a failed purchase left on the actor: new items named like the purchase or its upgrades. */
+  static async #removeLeftovers(actor, before, dataList) {
+    const names = new Set();
+    const collect = (data) => {
+      names.add(`${data.type}::${data.name}`);
+      getTree(data).forEach(collect);
+    };
+    dataList.forEach(collect);
+    const ids = actor.items.filter((i) => !before.has(i.id) && names.has(`${i.type}::${i.name}`)).map((i) => i.id);
+    if (!ids.length) return;
+    try {
+      await actor.deleteEmbeddedDocuments("Item", ids, { cprIsMigrating: true });
+    } catch (err) {
+      console.error(`${MODULE_ID} | could not remove a partly delivered item`, err);
+    }
   }
 
   static async #rollback(undo) {

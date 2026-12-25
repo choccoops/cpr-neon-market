@@ -1,9 +1,11 @@
 import { MODULE_ID, FLAG_KEY, THEMES, DEFAULT_THEME, PRICE_TIERS, LABEL_KEYS, SPEECH_KEYS, SFX_SLOTS } from "./constants.js";
 import { CPR } from "./cpr-adapter.js";
+import { migrateItemData } from "./item-migrate.js";
 
 const { mergeObject, deepClone, getProperty } = foundry.utils;
 
-export const SCHEMA_VERSION = 1;
+/** 2: saved items use RED 0.93's data shape. Older shops are converted when read and saved back with the next change. */
+export const SCHEMA_VERSION = 2;
 
 export function newId() {
   return foundry.utils.randomID(12);
@@ -61,6 +63,7 @@ export function normalizeShop(raw, actor) {
     for (const entry of cat.items) normalizeEntry(entry);
   }
   shop.buyback = Array.isArray(shop.buyback) ? shop.buyback.filter((e) => e?.itemData) : [];
+  for (const entry of shop.buyback) migrateItemData(entry.itemData);
   shop.trade.markup = Number(shop.trade.markup) || 0;
   shop.trade.funds = Math.max(0, Math.floor(Number(shop.trade.funds) || 0));
   if (!["unlimited", "finite", "wallet"].includes(shop.trade.fundsMode)) shop.trade.fundsMode = "unlimited";
@@ -70,6 +73,7 @@ export function normalizeShop(raw, actor) {
 
 export function normalizeEntry(entry) {
   entry.id ||= newId();
+  migrateItemData(entry.itemData);
   entry.name ??= "";
   entry.price = entry.price === "" || entry.price === undefined ? null : entry.price;
   entry.discount = clamp(Number(entry.discount) || 0, 0, 100);

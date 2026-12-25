@@ -2,6 +2,7 @@ import { MODULE_ID, TEMPLATE_PATH, THEMES, LAYOUTS, PRICE_TIERS, SPEECH_KEYS, LA
 import { Compat } from "../compat.js";
 import { CPR } from "../cpr-adapter.js";
 import { ShopApp } from "./shop-app.js";
+import { openItemBrowser } from "../system-cart.js";
 import {
   getShop, saveShop, makeEntry, newId, normalizeEntry, worldSellRate, formatEb, buyPrice
 } from "../shop-data.js";
@@ -44,6 +45,7 @@ export class ShopConfigApp extends HandlebarsApplicationMixin(ApplicationV2) {
       removeItem: ShopConfigApp.#onRemoveItem,
       moveItem: ShopConfigApp.#onMoveItem,
       importInventory: ShopConfigApp.#onImportInventory,
+      browseItems: ShopConfigApp.#onBrowseItems,
       pickFile: ShopConfigApp.#onPickFile,
       testSound: ShopConfigApp.#onTestSound,
       clearBuyback: ShopConfigApp.#onClearBuyback,
@@ -111,7 +113,7 @@ export class ShopConfigApp extends HandlebarsApplicationMixin(ApplicationV2) {
         type: CPR.typeLabel(entry.itemData.type),
         market: CPR.lotPrice(entry.itemData),
         lot: CPR.lotAmount(entry.itemData) > 1 ? CPR.lotAmount(entry.itemData) : null,
-        upgraded: !!entry.itemData.flags?.cprInstallTree?.length,
+        upgraded: CPR.isUpgraded(entry.itemData),
         finalPrice: formatEb(buyPrice(entry, d)),
         sellRatePct: pct(entry.sellRate),
         tierOptions: tiers.map((t) => ({ ...t, selected: t.key === (entry.tier ?? "") }))
@@ -155,7 +157,8 @@ export class ShopConfigApp extends HandlebarsApplicationMixin(ApplicationV2) {
       actorHasWallet: CPR.hasWealth(this.actor),
       actorWallet: CPR.hasWealth(this.actor) ? formatEb(CPR.getWealth(this.actor)) : null,
       isVendor: this.actor.type === "container",
-      buybackCount: d.buyback.length
+      buybackCount: d.buyback.length,
+      hasItemBrowser: !!game.cpr?.apps?.CPRDocumentBrowser
     };
   }
 
@@ -363,6 +366,11 @@ export class ShopConfigApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#touch();
   }
 
+  /** Open RED's item browser; its rows drag onto a category like sidebar items do (`{ type: "Item", uuid }`). */
+  static #onBrowseItems() {
+    openItemBrowser();
+  }
+
   static #onPickFile(event, target) {
     const path = target.dataset.target;
     const FP = Compat.FilePicker;
@@ -374,7 +382,7 @@ export class ShopConfigApp extends HandlebarsApplicationMixin(ApplicationV2) {
         this.#touch();
       }
     });
-    picker.render(true);
+    picker.render({ force: true });
   }
 
   static #onTestSound(event, target) {

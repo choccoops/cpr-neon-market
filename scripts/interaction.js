@@ -8,7 +8,7 @@ import { VENUES, isVenue, primaryVenue, openVenue, chooseVenueSettings } from ".
 /**
  * All the ways a shop, clinic or tech shop gets opened:
  *  - Token HUD button on a shopkeeper token (GM: settings + open; players: open when in range)
- *  - Actor sheet header button (GM)
+ *  - Actor sheet header menu (GM)
  *  - Actor directory context menu (GM)
  *  - Interact keybinding (default G) near a shopkeeper token
  *  - GM "present to players" broadcast
@@ -36,48 +36,29 @@ export const Interaction = {
   registerHooks() {
     Hooks.on("renderTokenHUD", (hud, html) => this._onTokenHUD(hud, html));
 
-    // One header button opens a chooser for the store, clinic and tech shop settings,
-    // so Neon Market takes a single slot in a sheet header shared with other modules.
-    // Application v1 sheets (Foundry v12 and the current CPR system sheets).
-    Hooks.on("getActorSheetHeaderButtons", (sheet, buttons) => {
-      if (!game.user.isGM) return;
-      buttons.unshift({
-        label: game.i18n.localize("NEONMARKET.Venue.SheetButton"),
-        class: "neon-market-config",
-        icon: "fa-solid fa-city",
-        onclick: () => chooseVenueSettings(sheet.actor)
-      });
-    });
-
-    // Application v2 sheets (core in v13+, and CPR once it migrates its sheets).
+    // One header menu entry opens a chooser for the store, clinic and tech shop settings,
+    // so Neon Market takes a single slot in a menu shared with other modules.
     Hooks.on("getHeaderControlsActorSheetV2", (sheet, controls) => {
       if (!game.user.isGM) return;
       controls.unshift({
         icon: "fa-solid fa-city",
         label: "NEONMARKET.Venue.SheetButton",
         action: "neonMarketConfigure",
-        onClick: () => chooseVenueSettings(sheet.document ?? sheet.actor)
+        onClick: () => chooseVenueSettings(sheet.document)
       });
     });
 
-    // Actor directory context menu: v12 name, then the v13+ name.
-    const actorFrom = (li) => {
-      const el = Compat.element(li);
-      return game.actors.get(el?.dataset.documentId ?? el?.dataset.entryId);
-    };
-    const addContext = (_app, options) => {
+    Hooks.on("getActorContextOptions", (_app, options) => {
       options.push({
         name: "NEONMARKET.Venue.MenuEntry",
         icon: '<i class="fa-solid fa-city"></i>',
         condition: () => game.user.isGM,
         callback: (li) => {
-          const actor = actorFrom(li);
+          const actor = game.actors.get(li.dataset.entryId);
           if (actor) chooseVenueSettings(actor);
         }
       });
-    };
-    Hooks.on("getActorDirectoryEntryContext", addContext);
-    Hooks.on("getActorContextOptions", addContext);
+    });
   },
 
   registerSocketEvents() {
@@ -143,8 +124,7 @@ export const Interaction = {
     const token = hud.object;
     const actor = token?.actor;
     if (!actor) return;
-    const root = Compat.element(html);
-    const col = root?.querySelector(".col.right");
+    const col = html.querySelector(".col.right");
     if (!col) return;
 
     // Players reach venues with the interact key; the HUD buttons are the GM's.
@@ -152,8 +132,8 @@ export const Interaction = {
     const shopOn = isShop(actor);
 
     const make = (icon, tooltip, handler, extraClass = "") => {
-      const btn = document.createElement(Compat.generation >= 13 ? "button" : "div");
-      if (btn.tagName === "BUTTON") btn.type = "button";
+      const btn = document.createElement("button");
+      btn.type = "button";
       btn.className = `control-icon neon-market-hud ${extraClass}`;
       btn.dataset.tooltip = game.i18n.localize(tooltip);
       btn.setAttribute("aria-label", btn.dataset.tooltip);

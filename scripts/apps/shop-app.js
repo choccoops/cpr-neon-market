@@ -69,7 +69,8 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /*  Opening                                 */
   /* ---------------------------------------- */
 
-  static open(actor, options = {}) {
+  /** options.listing ({ categoryId, entryId }) opens the shop with that listing picked. */
+  static open(actor, { listing = null, ...options } = {}) {
     if (!actor) return null;
     closeOtherVenues(this.instances.get(actor.uuid));
     let app = this.instances.get(actor.uuid);
@@ -79,6 +80,11 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     } else {
       app = new this(actor, options);
       this.instances.set(actor.uuid, app);
+    }
+    if (listing) {
+      Object.assign(app.shopState, {
+        mode: "buy", category: "all", search: "", qty: 1, focus: { key: `catalog:${listing.categoryId}:${listing.entryId}` }
+      });
     }
     app.render({ force: true });
     return app;
@@ -206,7 +212,7 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
             type: CPR.typeLabel(entry.itemData.type),
             price: formatEb(price),
             perBox: CPR.lotAmount(entry.itemData) > 1 ? CPR.lotAmount(entry.itemData) : null,
-            upgraded: !!entry.itemData.flags?.cprInstallTree?.length,
+            upgraded: CPR.isUpgraded(entry.itemData),
             listPrice: price !== list ? formatEb(list) : null,
             discount: entry.discount || 0,
             stock: entry.stock,
@@ -235,7 +241,7 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
           type: CPR.typeLabel(b.itemData.type),
           price: formatEb(b.price),
           amount: CPR.isStackable(b.itemData) ? CPR.getAmount(b.itemData) : null,
-          upgraded: !!b.itemData.flags?.cprInstallTree?.length,
+          upgraded: CPR.isUpgraded(b.itemData),
           soldBy: b.soldBy,
           tierKey: tier.key,
           tierLabel: game.i18n.localize(tier.label),
