@@ -3,8 +3,10 @@ import { Compat } from "./compat.js";
 import { ShopSocket } from "./socket.js";
 import { Transactions } from "./transactions.js";
 import { Interaction } from "./interaction.js";
+import { registerSystemCart, refreshBrowsers, announceShopFirst } from "./system-cart.js";
 import { ShopApp } from "./apps/shop-app.js";
 import { ShopConfigApp } from "./apps/shop-config.js";
+import { FinderApp } from "./apps/finder-app.js";
 import { ClinicApp } from "./apps/clinic-app.js";
 import { ClinicConfigApp } from "./apps/clinic-config.js";
 import { ClinicOps } from "./clinic/clinic-ops.js";
@@ -61,6 +63,18 @@ function registerSettings() {
     type: Boolean,
     default: true
   });
+  s("systemCart", {
+    name: "NEONMARKET.Settings.SystemCart.Name",
+    hint: "NEONMARKET.Settings.SystemCart.Hint",
+    type: String,
+    choices: {
+      allow: "NEONMARKET.Settings.SystemCart.Allow",
+      browse: "NEONMARKET.Settings.SystemCart.Browse"
+    },
+    default: "browse",
+    onChange: refreshBrowsers
+  });
+  s("shopFirstNotice", { config: false, type: Boolean, default: false });
   game.settings.register(MODULE_ID, "duckVolume", {
     name: "NEONMARKET.Settings.Duck.Name",
     hint: "NEONMARKET.Settings.Duck.Hint",
@@ -76,11 +90,13 @@ Hooks.once("init", () => {
   registerSettings();
   Interaction.registerKeybindings();
   Interaction.registerHooks();
+  registerSystemCart();
 
   Compat.loadTemplates([
     `${TEMPLATE_PATH}/shop.hbs`,
     `${TEMPLATE_PATH}/shop-config.hbs`,
     `${TEMPLATE_PATH}/chat-receipt.hbs`,
+    `${TEMPLATE_PATH}/find-in-shops.hbs`,
     `${TEMPLATE_PATH}/parts/stage.hbs`,
     `${TEMPLATE_PATH}/parts/nav.hbs`,
     `${TEMPLATE_PATH}/parts/listing.hbs`,
@@ -105,6 +121,8 @@ Hooks.once("init", () => {
     getShop: async (target) => getShop(await resolveActor(target)),
     setShop: async (target, data) => saveShop(await resolveActor(target), data),
     isShop,
+    /** Show which open shops sell an item, and for how much. Accepts an Item or its UUID. */
+    findInShops: async (item) => FinderApp.open(item),
     /** Open a ripperdoc clinic or hospital for the current user. */
     openClinic: async (target, options) => ClinicApp.open(await resolveActor(target), options),
     /** GM: open the clinic editor. */
@@ -124,7 +142,7 @@ Hooks.once("init", () => {
      * options: { count, replace } — replace swaps out earlier rolled stock and keeps the rest.
      */
     rollTechUpgrades: async (target, options) => TechOps.restockActor(await resolveActor(target), options),
-    apps: { ShopApp, ShopConfigApp, ClinicApp, ClinicConfigApp, TechApp, TechConfigApp }
+    apps: { ShopApp, ShopConfigApp, FinderApp, ClinicApp, ClinicConfigApp, TechApp, TechConfigApp }
   };
   game.modules.get(MODULE_ID).api = api;
 });
@@ -135,6 +153,7 @@ Hooks.once("ready", () => {
   ClinicOps.init();
   TechOps.init();
   Interaction.registerSocketEvents();
+  announceShopFirst();
 
   if (game.system.id !== SYSTEM_ID && game.user.isGM) {
     ui.notifications.warn(game.i18n.format("NEONMARKET.Error.WrongSystem", { system: game.system.title }));
@@ -150,6 +169,7 @@ Hooks.on("updateActor", (actor, changes) => {
     || foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.-=${FLAG_KEY}`);
   const walletChanged = foundry.utils.hasProperty(changes, "system.wealth");
   if (shopChanged || walletChanged) ShopApp.refreshFor(actor);
+  if (shopChanged) FinderApp.refresh();
   const clinicChanged = foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.${CLINIC_FLAG}`)
     || foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.-=${CLINIC_FLAG}`);
   if (clinicChanged || walletChanged || foundry.utils.hasProperty(changes, "system.derivedStats")

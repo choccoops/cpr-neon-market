@@ -122,6 +122,7 @@
         </div>
         <p class="hint grow">{{localize "NEONMARKET.Config.CatalogHint"}}</p>
         <div class="nm-config-buttons">
+          {{#if hasItemBrowser}}<button type="button" data-action="browseItems"><i class="fa-solid fa-magnifying-glass"></i> {{localize "NEONMARKET.Config.BrowseItems"}}</button>{{/if}}
           <button type="button" data-action="importInventory"><i class="fa-solid fa-boxes-stacked"></i> {{localize "NEONMARKET.Config.ImportInventory"}}</button>
           <button type="button" data-action="addCategory"><i class="fa-solid fa-folder-plus"></i> {{localize "NEONMARKET.Config.AddCategory"}}</button>
         </div>

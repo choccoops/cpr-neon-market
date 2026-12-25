@@ -32,17 +32,54 @@ function mergeObject(a, b) {
 export const dice = [];
 export const chat = [];
 export const settings = { requireApproval: false, receiptMode: "private" };
+/** World settings somebody saved, as setting documents: { key }. */
+export const storedSettings = [];
 export const dialogAnswers = [];
+
+/** Order of keys doesn't matter, as in Foundry's own objectsEqual. */
+function objectsEqual(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => k in b && objectsEqual(a[k], b[k]));
+}
+
+/** ApplicationV2 without the rendering: tests call the class's own methods and actions. */
+class MockApplication {
+  constructor(options = {}) { this.options = options; }
+  render() { this.rendered = true; this.renders = (this.renders ?? 0) + 1; return this; }
+  async close() { this.rendered = false; this._onClose?.({}); return this; }
+  _onRender() {}
+  _onClose() {}
+}
+
+/** Right-click menus the module attached: { element, selector, items }. */
+export const contextMenus = [];
+class MockContextMenu {
+  constructor(element, selector, items) { contextMenus.push({ element, selector, items }); }
+}
 
 let n = 0;
 globalThis.foundry = {
-  utils: { getProperty, setProperty, hasProperty, deepClone, mergeObject, debounce: (f) => f, randomID: () => `id${++n}` },
+  utils: { getProperty, setProperty, hasProperty, deepClone, mergeObject, objectsEqual, debounce: (f) => f, randomID: () => `id${++n}` },
   applications: {
-    api: { DialogV2: { confirm: async () => true, wait: async () => dialogAnswers.shift() ?? null } },
+    instances: new Map(),
+    ux: {
+      ContextMenu: { implementation: MockContextMenu },
+      TextEditor: { implementation: { getDragEventData: (ev) => JSON.parse(ev.dataTransfer.getData("text/plain") || "{}") } }
+    },
+    api: { ApplicationV2: MockApplication, HandlebarsApplicationMixin: (Base) => Base, DialogV2: { confirm: async () => true, wait: async () => dialogAnswers.shift() ?? null } },
     handlebars: { renderTemplate: async (path, data) => JSON.stringify(data) }
   }
 };
-globalThis.Hooks = { on() {}, once() {} };
+const hooks = new Map();
+globalThis.Hooks = {
+  on(name, fn) { hooks.set(++n, { name, fn }); return n; },
+  once() {},
+  off(_name, id) { hooks.delete(id); },
+  callAll(name, ...args) { for (const h of [...hooks.values()]) if (h.name === name) h.fn(...args); },
+  count: (name) => [...hooks.values()].filter((h) => h.name === name).length
+};
 globalThis.Handlebars = { escapeExpression: (s) => String(s) };
 globalThis.ChatMessage = { create: async (d) => chat.push(d), getSpeaker: () => ({}) };
 globalThis.Roll = class {
@@ -66,7 +103,11 @@ export function setModule(id, data) {
 
 globalThis.game = {
   i18n: { localize: (k) => k, format: (k, d) => `${k}${d ? JSON.stringify(d) : ""}`, has: () => false, lang: "en" },
-  settings: { get: (_m, k) => settings[k] },
+  settings: {
+    get: (_m, k) => settings[k],
+    set: async (_m, k, v) => { settings[k] = v; },
+    storage: { get: () => storedSettings }
+  },
   users: { activeGM: gmUser, filter: () => [gmUser] },
   user: gmUser,
   time: { worldTime: 86400 * 3 },
@@ -81,8 +122,9 @@ class Coll extends Map {
   [Symbol.iterator]() { return this.values(); }
 }
 
-export class MockItem {
+export class MockItem extends Item {
   constructor(data) {
+    super();
     Object.assign(this, data);
     this.system ??= {};
     this.flags ??= {};

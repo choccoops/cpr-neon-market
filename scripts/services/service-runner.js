@@ -31,15 +31,12 @@ export class ServiceRunner {
     const most = fee + materials;
     if (most > 0) {
       if (!CPR.hasWealth(customer)) throw this.error("NEONMARKET.Error.NoWealth", { name: customer.name });
-      const wealth = CPR.getWealth(customer);
-      if (wealth < most) {
-        const err = this.error("NEONMARKET.Error.NotEnoughFunds", { name: customer.name, total: formatEb(most), wealth: formatEb(wealth) });
-        err.code = "noFunds";
-        throw err;
-      }
+      CPR.requireFunds(customer, most);
     }
 
     await (job.approve ?? ((u) => this.approve(u, venue, customer, job, most)))(user);
+    // The wallet can have changed while the GM was deciding.
+    if (most > 0) CPR.requireFunds(customer, most);
 
     const check = job.plan ? await rollCheck(job.plan.base, job.plan.dv) : null;
     const success = check ? check.success : true;

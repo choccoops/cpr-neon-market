@@ -1,4 +1,5 @@
 import { bestPlan } from "../services/service-rules.js";
+import { VehicleSource } from "../vehicle-source.js";
 import { CATEGORIES } from "./tech-data.js";
 
 const { getProperty } = foundry.utils;
@@ -9,7 +10,6 @@ const { getProperty } = foundry.utils;
  */
 
 export const NAH_ID = "cpr-neon-at-home";
-export const VAS_ID = "mmutons-cyberpunk-red-vas";
 
 /** Market price of each category (p.385). */
 export const CATEGORY_EB = { cheap: 10, everyday: 20, costly: 50, premium: 100, expensive: 500, veryExpensive: 1000, luxury: 5000, superLuxury: 10000 };
@@ -47,6 +47,9 @@ export const KIND_SKILL = {
   vehicleAir: "airVehicle",
   vehicleLand: "landVehicle",
   vehicleSea: "seaVehicle",
+  // Vehicle actors only: a bicycle or other muscle-powered ride, and powered armor
+  vehicleBike: "basicTech",
+  vehicleSuit: "weaponstech",
   weapon: "weaponstech"
 };
 
@@ -114,31 +117,28 @@ export function isGear(item) {
 }
 
 /* ---------------------------------------- */
-/*  Vehicle actors (MMuton's VAS)           */
+/*  Vehicle actors (a vehicle sheet's)      */
 /* ---------------------------------------- */
 
-export function isVasVehicle(actor) {
-  const sheet = getProperty(actor, "flags.core.sheetClass") ?? "";
-  return String(sheet).startsWith(`${VAS_ID}.`) || Array.isArray(getProperty(actor, `flags.${VAS_ID}.positions`));
-}
+export const isVehicleActor = (actor) => VehicleSource.isVehicle(actor);
 
-/** Land, sea or air: from the pilot skills on the vehicle's positions, else its name. */
-export function vasKind(actor) {
-  const skills = (getProperty(actor, `flags.${VAS_ID}.positions`) ?? []).map((p) => String(p.skills ?? "")).join(" ");
-  if (/air vehicle/i.test(skills)) return "vehicleAir";
-  if (/sea vehicle/i.test(skills)) return "vehicleSea";
-  if (/land vehicle/i.test(skills)) return "vehicleLand";
-  return vehicleKindByName(lname(actor));
+const ACTOR_KINDS = { land: "vehicleLand", sea: "vehicleSea", air: "vehicleAir", bike: "vehicleBike", suit: "vehicleSuit" };
+
+/** Which of our kinds a vehicle actor is. The older sheet's data has no kind: with no driving Skill on a seat either, its name says. */
+export function vehicleActorKind(actor) {
+  const kind = VehicleSource.kind(actor);
+  if (kind === "land" && VehicleSource.isLegacy(actor) && !VehicleSource.seats(actor).some((s) => s.skills.some((k) => /land vehicle/i.test(k)))) return vehicleKindByName(lname(actor));
+  return ACTOR_KINDS[kind] ?? "vehicleLand";
 }
 
 const int = (v) => Math.trunc(Number(v) || 0);
 
-/** What a VAS vehicle needs: lost SDP, ablated armor, damaged glass, critical injuries. */
-export function vasDamage(actor) {
+/** What a vehicle actor needs: lost SDP, ablated armor, seats with damaged glass, critical injuries. */
+export function vehicleActorDamage(actor) {
   const hp = { value: int(getProperty(actor, "system.derivedStats.hp.value")), max: int(getProperty(actor, "system.derivedStats.hp.max")) };
   const items = Array.from(actor?.items ?? []);
   const armor = items.filter((i) => i.type === "armor" && armorAblation(i) > 0);
-  const glass = (getProperty(actor, `flags.${VAS_ID}.positions`) ?? []).filter((p) => p.bulletproofGlass && int(p.glassHp) < int(p.glassHpMax));
+  const glass = VehicleSource.seats(actor).filter((s) => s.glass.fitted && s.glass.hp < s.glass.max);
   const injuries = items.filter((i) => i.type === "criticalInjury");
   const hurt = hp.value < hp.max;
   if (!hurt && !armor.length && !glass.length && !injuries.length) return null;
@@ -208,8 +208,8 @@ export function chanceText(p) {
   return p ? `${Math.round(p.chance * 100)}%` : "—";
 }
 
-export function vasRepairPlan(tech, actor, level) {
-  const kind = vasKind(actor);
+export function vehicleActorRepairPlan(tech, actor, level) {
+  const kind = vehicleActorKind(actor);
   const p = plan(tech, KIND_SKILL[kind], VEHICLE_WORK[level].dv, tech.maker.field);
   return p && { ...p, time: VEHICLE_WORK[level].time, kind, level };
 }
@@ -255,17 +255,17 @@ export function hasMakerUpgrade(doc) {
   return !!getProperty(doc, `flags.cpr-neon-market.${MAKER_FLAG}.upgrade`);
 }
 
-/** Upgrades this item or vehicle can take. A VAS vehicle only takes the Nomad vehicle upgrade. */
-export function upgradesFor(doc, { vas = false } = {}) {
+/** Upgrades this item or vehicle can take. A vehicle actor only takes the Nomad vehicle upgrade. */
+export function upgradesFor(doc, { ride = false } = {}) {
   if (hasMakerUpgrade(doc)) return [];
-  if (vas) return ["vehicle", "invented"];
+  if (ride) return ["vehicle", "invented"];
   return Object.entries(UPGRADES).filter(([, u]) => u.fits(doc)).map(([k]) => k);
 }
 
 /** Upgrade check, materials and labor (p.148). Vehicle upgrades count as Very Expensive. */
-export function upgradePlan(tech, doc, { vas = false } = {}) {
-  const kind = vas ? vasKind(doc) : kindOf(doc);
-  const cat = vas || doc.type === "vehicle" ? "veryExpensive" : categoryOf(marketPrice(doc));
+export function upgradePlan(tech, doc, { ride = false } = {}) {
+  const kind = ride ? vehicleActorKind(doc) : kindOf(doc);
+  const cat = ride || doc.type === "vehicle" ? "veryExpensive" : categoryOf(marketPrice(doc));
   const p = plan(tech, KIND_SKILL[kind], WORK[cat].dv, tech.maker.upgrade);
   if (!p) return null;
   const months = cat === "superLuxury" ? superLuxuryMonths(marketPrice(doc)) : null;

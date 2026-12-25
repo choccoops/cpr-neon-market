@@ -1,7 +1,7 @@
 import { MODULE_ID } from "../constants.js";
 import { HEAT, HEATS, normalizeTup } from "./tech-data.js";
 import { bestPlan } from "../services/service-rules.js";
-import { KIND_SKILL, MAKER_FLAG, WORK, isGear, kindOf, vasKind, upgradePlan, hasMakerUpgrade } from "./tech-rules.js";
+import { KIND_SKILL, MAKER_FLAG, WORK, isGear, kindOf, vehicleActorKind, upgradePlan, hasMakerUpgrade } from "./tech-rules.js";
 
 const { getProperty } = foundry.utils;
 
@@ -33,10 +33,10 @@ const FITS = {
   electronics: (i) => isGear(i) && ["electronics", "drone", "cyberdeck"].includes(kindOf(i))
 };
 
-/** Whether this TUp can go in this item or (for vehicle TUps) this VAS vehicle. One upgrade per item. */
-export function tupFits(tup, doc, { vas = false } = {}) {
+/** Whether this TUp can go in this item or (for vehicle TUps) this vehicle actor. One upgrade per item. */
+export function tupFits(tup, doc, { ride = false } = {}) {
   if (!doc || hasMakerUpgrade(doc)) return false;
-  if (vas) return tup.fits === "vehicle" || tup.fits === "any";
+  if (ride) return tup.fits === "vehicle" || tup.fits === "any";
   if (!isGear(doc)) return false;
   return (FITS[tup.fits] ?? FITS.any)(doc);
 }
@@ -60,14 +60,14 @@ export function tupLabor(tech, cost1, cost2) {
  * that option off the Tech makes the Upgrade check at the TUp's DV. Time is the item's upgrade time.
  * `kit` is a materials kit the customer brought: Cost #2 is already paid.
  */
-export function tupInstallPlan(tech, tup, doc, { vas = false, kit = false } = {}) {
-  const base = upgradePlan({ ...tech, skills: alwaysAble(tech.skills) }, doc, { vas });
+export function tupInstallPlan(tech, tup, doc, { ride = false, kit = false } = {}) {
+  const base = upgradePlan({ ...tech, skills: alwaysAble(tech.skills) }, doc, { ride });
   const cost1 = base.materials;
   const cost2 = kit ? 0 : tup.cost;
   const labor = tupLabor(tech, cost1, tup.cost);
   let check = null;
   if (!tech.options.tupAutoSuccess) {
-    check = bestPlan(tech.skills, [{ skill: KIND_SKILL[vas ? vasKind(doc) : kindOf(doc)], dv: tup.dv, bonus: tech.maker.upgrade }]);
+    check = bestPlan(tech.skills, [{ skill: KIND_SKILL[ride ? vehicleActorKind(doc) : kindOf(doc)], dv: tup.dv, bonus: tech.maker.upgrade }]);
     if (!check) return null;
   }
   return { check, kind: base.kind, category: base.category, time: base.time, months: base.months, cost1, cost2, labor, materials: cost1 + cost2 };

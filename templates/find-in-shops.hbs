@@ -1,0 +1,23 @@
+<div class="nm-finder-body">
+  <header class="nm-finder-item"><img src="{{item.img}}" alt=""><strong>{{item.name}}</strong></header>
+  {{#if listings.length}}
+  <ol class="nm-finder-list">
+    {{#each listings}}
+    <li class="{{#if outOfStock}}sold-out{{/if}}">
+      <span class="nm-finder-shop">
+        <strong>{{shopName}}</strong>
+        <small>{{name}}{{#if upgraded}} · {{localize "NEONMARKET.UI.Upgraded"}}{{/if}}{{#if outOfStock}} · {{localize "NEONMARKET.Label.outOfStock"}}{{/if}}{{#if finiteStock}} · {{localize "NEONMARKET.UI.InStock" n=stock}}{{/if}}</small>
+      </span>
+      <span class="nm-finder-price">{{priceLabel}}{{#if perBox}} <small>{{localize "NEONMARKET.UI.ForN" n=perBox}}</small>{{/if}}</span>
+      {{#if reachable}}
+      <button type="button" data-action="openListing" data-actor="{{actorUuid}}" data-category="{{categoryId}}" data-entry="{{entryId}}">{{localize "NEONMARKET.UI.OpenShop"}}</button>
+      {{else}}
+      <small class="nm-finder-far">{{localize "NEONMARKET.Finder.Far"}}</small>
+      {{/if}}
+    </li>
+    {{/each}}
+  </ol>
+  {{else}}
+  <p>{{#if isGM}}{{localize "NEONMARKET.Finder.NoneGM"}}{{else}}{{localize "NEONMARKET.Finder.None"}}{{/if}}</p>
+  {{/if}}
+</div>

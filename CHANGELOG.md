@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.8.0
+
+Tech shops work on vehicles made with **Neon Vehicles**, our vehicle sheet for Foundry v13. Checked with unit tests; untested at a live table.
+
+- **Repairs and upgrades for Neon Vehicles' vehicles:** SDP, plating, bulletproof glass seat by seat, and critical injuries. SDP still gets its ledger line. Vehicles of the older vehicle sheet module work as before.
+- **The right Skill for the ride.** A bicycle takes Basic Tech and powered armor Weaponstech, instead of Land Vehicle Tech.
+- **Only your own vehicles.** A player with full access to a vehicle just because they're driving it can't have it repaired or upgraded as theirs, and it isn't listed.
+
+## 1.7.0
+
+Purchases go through shops, and RED's item browser helps you find them.
+
+- **Shops first, by default.** Players can still search RED's item browser, but no longer buy from it. Worlds that never touched *Buying from RED's item browser* get the new default and one whisper to the GM saying where to change it. Worlds that chose either way keep their choice.
+- **Find in shops.** The buy button in RED's browser now lists the open shops that sell the item, with their price and stock, and opens the shop on it. Right-click does the same, also for the GM. Players only see shops with a token in view, or whose actor they have Limited permission on, and must be in range to open one. Also as `api.findInShops(itemOrUuid)`.
+- **Upgraded items keep their upgrades** when dragged into a shop or a tech shop's blueprints from a compendium or the Items sidebar. They used to be dropped.
+- *Browse all items* brings back the browser you already have open, with its filters.
+- **Clothes keep their looks.** With Night City: Style Over All or Neon Hub active, a bought garment only joins a stack that has the same style data, so a bloodied or recolored jacket stays its own item. All modules' item flags survive buying, selling and buying back.
+- **Money written by two clients at once.** If a purchase in RED's cart, or an edit on a sheet, lands while a shop is charging the same character, the shop's change is redone on top of it instead of erasing it. If the character can no longer pay, the trade is called off.
+- **Slow approvals are safe.** After the GM approves, the buyer's money is checked again, and a trade is refused if the shop was edited meanwhile. Before, the character could go into debt and the edit was lost.
+
+## 1.6.0
+
+Foundry V13 and Cyberpunk RED 0.93. **Needs both**; stay on 1.5.0 for Foundry V12.
+
+- **Upgraded items trade correctly again.** RED 0.93 moved the flag that keeps an item's upgrades with it. Buying, selling and buying back an upgraded weapon, armor or cyberware uses the new place.
+- **Old shops keep working.** Items saved in catalogs, buyback shelves and tech blueprints are converted when read: upgrades, book sources, core ammo icons, and the weapons and Rubber ammo that never cause a Critical Injury.
+- **No more half deliveries.** If the system fails partway through creating an upgraded item, what it left on the character is removed and the buyer is refunded. A sale that has to be rolled back puts the item back with its own upgrades, not duplicates.
+- **RED's own shopping cart.** RED 0.93 lets players buy anything in the enabled compendia without a shop. The new setting *Buying from RED's item browser* can limit players to browsing. It's off by default.
+- **Browse all items** in the shop editor's catalog opens RED's item browser, to drag stock from.
+- The sheet button is now an entry in the sheet header's menu, where V13 puts them.
+- Shop windows keep their own colors when RED's *theme Foundry* option is on.
+- MMuton's Vehicle Actor Sheet is no longer recommended, as it has no V13 release. Vehicles set up with it are still recognized.
+
 ## 1.5.0
 
 Invented Tech Upgrades, after the Invented Tech Upgrades DLC.

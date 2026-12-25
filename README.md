@@ -6,8 +6,10 @@ with eurobucks that land in the CPR wealth ledger.
 
 | Requirement | Version |
 | --- | --- |
-| Foundry VTT | v12 (built with v13+ APIs in mind, see below) |
-| Cyberpunk RED - CORE | 0.92 (verified against 0.92.4 source) |
+| Foundry VTT | V13 |
+| Cyberpunk RED - CORE | 0.93 (verified against 0.93.2 source) |
+
+On Foundry V12 with Cyberpunk RED 0.92, stay on Neon Market 1.5.0.
 
 ![Night City chrome, the default theme](docs/theme-chrome.png)
 ![Character layout themes](docs/themes-character.png)
@@ -32,7 +34,7 @@ Then open your world and enable **Neon Market** in *Manage Modules*.
 ## Set up a shop (GM)
 
 1. Open shop settings from any of these:
-   - the **Neon Market** button in an actor sheet header, then **Store**,
+   - **Neon Market** in the menu (three dots) of an actor sheet's header, then **Store**,
    - right-click the actor in the Actors sidebar, then **Neon Market settings** and **Store**,
    - the sliders button in the Token HUD, then **Store**.
 2. **Identity:** tick *Open for business*, name the shop and clerk, pick clerk art (a tall
@@ -42,6 +44,7 @@ Then open your world and enable **Neon Market** in *Manage Modules*.
    change them afterwards if you like.
 4. **Catalog:** drag items or item folders from the sidebar or a compendium onto a category.
    Leave *Price* blank to use the item's market price. *Stock* -1 means unlimited.
+   *Browse all items* opens Cyberpunk RED's item browser, with its filters; drag its rows onto a category.
    *Copy this actor's items* turns the actor's own inventory into a category with matching stock.
 5. **Audio / Trading:** music, sound effects, sell rate, buyback and shop cash.
 6. Click **Preview** to see changes live while you edit, then **Save**.
@@ -65,6 +68,7 @@ api.present(actorOrUuid);         // GM: open on all players' screens
 api.present(actorOrUuid, [userId]); // GM: only these users
 api.dismiss(actorOrUuid);         // GM: close it everywhere
 api.configure(actorOrUuid);       // GM: open the editor
+api.findInShops(itemOrUuid);      // which open shops sell this, and for how much
 await api.getShop(actorOrUuid);   // read the shop config
 ```
 
@@ -80,6 +84,15 @@ which checks prices and stock itself (it never trusts the player's numbers), the
 If any step fails, the earlier steps are undone, so a trade never half-happens. Requests are
 processed one at a time, so two players can't both buy the last item.
 **A GM must be logged in for players to trade.**
+
+RED's own cart and character sheets write money from the player's client instead. If one of those
+lands while a shop is charging the same character, the shop's change is redone on top of it.
+
+### Clothes from fashion modules
+
+Item flags from other modules stay with an item when it's bought, sold and bought back. With
+Night City: Style Over All or Neon Hub active, garments of the same name only stack when their style
+data matches, so a bloodied or recolored jacket stays its own item. Neon Style 2070's clothes use both.
 
 ### Prices, the Cyberpunk RED way
 
@@ -123,7 +136,7 @@ characters up and installs their cyberware, following the Core Rulebook's healin
 can be a clinic and a shop at once; the clinic window then has a button to its store, and the
 store has one back.
 
-**Set one up (GM):** the **Neon Market** button in an actor sheet header (or *Neon Market settings* in
+**Set one up (GM):** **Neon Market** in an actor sheet's header menu (or *Neon Market settings* in
 the Actors sidebar's right-click menu), then **Clinic**; or the sliders button in the Token HUD. Tick *Open for patients*,
 then on *Doctor and services*:
 
@@ -178,7 +191,7 @@ customers, following the Maker role ability (CRB p.147) and the repair rules (p.
 a tech shop, a clinic and a store at once; each window links to the others, and **G** opens the
 clinic first, then the tech shop, then the store.
 
-**Set one up (GM):** the **Neon Market** button in an actor sheet header (or *Neon Market settings* in
+**Set one up (GM):** **Neon Market** in an actor sheet's header menu (or *Neon Market settings* in
 the Actors sidebar's right-click menu), then **Tech shop**; or the sliders button in the Token HUD. Tick *Open for customers*,
 then on *Tech and services* enter the Tech's TECH + skill for each repair skill and their four Maker
 ranks (*Fill from this actor* reads them), and on *Blueprints* drag in what they can build.
@@ -186,7 +199,7 @@ ranks (*Fill from this actor* reads them), and on *Blueprints* drag in what they
 | Job | Tech's check | Price (default) | Effect |
 | --- | --- | --- | --- |
 | Repair | The item's repair skill + Field Expertise, DV by price category (9 to 29) | Labor by price category | Back to perfect: clears Neon At Home's Damaged, Destroyed and malfunction, restores armor SP and shield HP. |
-| Repair a vehicle | Land/Sea/Air Vehicle Tech + Field Expertise, DV9/13/17 by damage | 50 / 100 / 500eb | MMuton vehicle: SDP to full, plating SP, bulletproof glass, vehicle critical injuries cleared. |
+| Repair a vehicle | Land/Sea/Air Vehicle Tech (Basic Tech for a bicycle, Weaponstech for powered armor) + Field Expertise, DV9/13/17 by damage | 50 / 100 / 500eb | Vehicle actor: SDP to full, plating SP, bulletproof glass, vehicle critical injuries cleared. |
 | Upgrade | Repair skill + Upgrade Expertise, DV by price category | Materials (the item's category) + labor | One per item, from the book's list. Lower Humanity Loss (rolls the 1d6), +1 slot, Excellent Quality, concealable and +1 SP are applied; Simplify halves later repair times; exotic and vehicle upgrades are recorded for the GM. |
 | Fabricate | Repair skill + Fabrication Expertise, DV by price category | Materials (one category lower) + labor | The item is made and handed over. |
 | Install a Tech Upgrade | None by default (the Tech has done it before); optionally repair skill + Upgrade Expertise vs the upgrade's DV | Cost #1 (the item's category) + Cost #2 (the upgrade's heat) + 50% labor | The upgrade is recorded as the item's one upgrade and written into its description for the GM to apply. |
@@ -232,9 +245,10 @@ the customer's gear it marks Damaged, Destroyed or malfunctioning (hidden damage
 repair sets it working again through Neon At Home's own API. Destroyed Beyond Repair can't be fixed.
 Without it, repairs cover armor and vehicles only.
 
-**With MMuton's Vehicle Actor Sheet**, the vehicles a customer's player owns show up for repair and
-upgrades, along with the damaged weapons and upgrades mounted on them. Land, sea or air comes from the
-pilot skills on the vehicle's seats.
+**With Neon Vehicles** (or the older MMuton's Vehicle Actor Sheet), the vehicles a customer's player owns show up for
+repair and upgrades, along with the damaged weapons and upgrades mounted on them. A vehicle they only have while
+driving it isn't theirs, and doesn't. The Tech's Skill goes by the vehicle's kind; the older sheet has none, so there it
+comes from the pilot skills on the seats. With neither module this part stays out of the way.
 
 GM calls the module leaves to you: how long the work takes in-world (the card says), the effect of the
 upgrades it only records, and what an invented item actually does (it starts as a plain item at its price).
@@ -254,11 +268,31 @@ api.configureTech(actorOrUuid); // GM: tech shop settings
 | Interaction range | 4 | How close a player must be for the G key, in scene units. 0 = anywhere. |
 | Chat receipts | Private | Public, GM + owners only, or none. |
 | Show price categories | On | Cheap, Everyday, Costly and so on, from the core book. |
+| Buying from RED's item browser | Browsing only | *Players can buy there* gives RED's own cart back. See below. |
 | Scene music while shopping | 20% | Client setting: playlist volume while a shop is open. |
+
+## Cyberpunk RED's item browser and cart
+
+RED 0.93 added an item browser (the magnifying glass at the bottom of the Items sidebar) with a cart.
+In it, players can buy **anything in the enabled compendia** at list price, with no shop, stock
+or GM approval. Neon Market makes it a catalog instead: players search and filter there, then buy in a shop.
+
+- **Find in shops:** the buy button on a row (or right-click, *Find in shops*) lists the open shops
+  that sell the item, with each shop's price and stock. *Open shop* opens it on that item.
+- Players see shops with a token in view on this scene, or whose actor they have at least *Limited*
+  permission on. To advertise a shop anywhere, give players Limited permission on its actor. They still
+  have to be in range to open it. GMs see and can open every shop.
+- A listing matches when it was made from that very item, or has the same type and name.
+
+To give players RED's cart back, set **Buying from RED's item browser** to *Players can buy there*. Each
+cart charges only for its own purchases, so using both never charges twice. To hide items from
+players altogether, untick compendia in RED's own *Document Browser Compendia* setting.
+
+*Browsing only* is a table rule, not a security lock: an owner can always edit their own character.
 
 ## Cyberpunk RED data this module relies on
 
-Verified against the v0.92.4 source. All paths are checked before use, so a system update that
+Verified against the v0.93.2 source. All paths are checked before use, so a system update that
 renames one degrades to "no data" rather than breaking a trade. After a system update, check these first.
 
 | Data | Where | Notes |
@@ -269,8 +303,9 @@ renames one degrades to "no data" rather than breaking a trade. After a system u
 | Per-10 pricing | `type === "ammo"`, `system.variety` not `grenade` or `rocket` | Mirrors `CPRContainerSheet`. |
 | Stack size | `system.amount` | StackableSchema: ammo, clothing, drug, gear. |
 | Installed state | `system.isInstalled` (getter), `system.installedItems.list` | Installed items can't be sold on their own. |
-| Upgrades | `flags.cprInstallTree`, `createInstalledObjectData()`, `recursiveGetAllInstalledItems()` | Rebuilt by `CPRActor.createEmbeddedDocuments`. |
+| Upgrades | `flags.cyberpunk-red-core.cprInstallTree`, `createInstalledObjectData()`, `recursiveGetAllInstalledItems()` | Rebuilt by `CPRActor.createEmbeddedDocuments`. |
 | Loaded ammo | `system.hasAmmoLoaded`, `item.unload()` | Unloaded before sale. |
+| Item browser | `game.cpr.apps.CPRDocumentBrowser`, its `mode`, hook `renderCPRDocumentBrowser`, row markup `.cpr-browser-entry[data-uuid]`, actions `addToCart` and `purchaseCart` | If these change, the browser simply behaves as RED ships it. |
 | Core items | `system.core` | Never listed; CPR refuses to add them to actors. |
 | Vendor settings | `system.vendor.itemTypes.<type>.isPurchasing / purchasePercentage` | Container actors. |
 | HP, Humanity | `system.derivedStats.hp`, `system.derivedStats.humanity` (value, max, transactions) | Clinic healing and therapy write ledger entries. |
@@ -282,22 +317,20 @@ renames one degrades to "no data" rather than breaking a trade. After a system u
 | Upgrades | `system.installedItems.slots`, `system.quality`, `system.concealable.concealable`, `system.bodyLocation.sp` / `headLocation.sp`, `system.humanityLoss.roll` / `static` | Changed by Maker upgrades. |
 | Armor damage | `system.bodyLocation.ablation`, `headLocation.ablation`, `shieldHitPoints`, `system.externalData.currentArmorBody/Head` | Reset by repairs. |
 | Neon At Home | `flags.cpr-neon-at-home.item` condition, malfunction, hidden, maint.kind; `api.setCondition()` | Repairs go through its API. |
-| MMuton's vehicles | Sheet class `mmutons-cyberpunk-red-vas.*`, `flags.mmutons-cyberpunk-red-vas.positions` (glassHp, skills), HP as SDP | Vehicle repairs. |
+| Vehicles | Neon Vehicles' API, or the older sheet's `flags.mmutons-cyberpunk-red-vas.positions` (glassHp, skills); HP as SDP. All in `scripts/vehicle-source.js` | Vehicle repairs. |
 
-## Forward compatibility (Foundry v13+)
+## Shops saved before 1.6.0
 
-- Every window uses **ApplicationV2**, the framework v13+ is built on.
-- `scripts/compat.js` resolves APIs that move into `foundry.*` namespaces in v13
-  (FilePicker, TextEditor, AudioHelper, renderTemplate, loadTemplates) and falls back to the v12 globals.
-- Hooks are registered for both v12 (Application v1) and v13 (Application v2) sheet headers,
-  directory context menus and the Token HUD.
-- `module.json` declares v12 as verified with no maximum, so Foundry will allow it on v13 with a
-  warning. Once the CPR team publishes their v13 release, test there and bump `verified`.
+RED 0.93 moved the data that keeps an item's upgrades with it, and its world migration doesn't look
+inside shops. Neon Market converts saved catalogs, buyback shelves and blueprints when it reads
+them, and saves the new form with the shop's next change. You don't have to do anything. Icons
+that moved to the separate *cyberpunk-red-dlc* module aren't converted; drag those items in again.
 
 ## Known limits
 
 - Tested with static renders of the UI, not yet in a live Foundry world. Try it on a copy first.
 - Item Piles and the system's own container shops are separate systems; don't run the same actor through both.
+- If RED's cart or a sheet overwrites a shop's charge just after it finished, that isn't caught.
 - The editors are GM-only.
 - Clinics don't track beds or cryotanks in use, or in-world time; the GM runs the clock.
 

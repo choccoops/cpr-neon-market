@@ -1,11 +1,12 @@
 import { dice, MockActor, register, eq, throws, done, load, player, setModule, dialogAnswers } from "./helpers/foundry.mjs";
+import { NEW, OLD, SHAPES, seated } from "./helpers/shapes.mjs";
 
 const T = await load("scripts/tech/tech-rules.js");
 const D = await load("scripts/tech/tech-data.js");
+const { VehicleSource } = await load("scripts/vehicle-source.js");
 const { TechOps } = await load("scripts/tech/tech-ops.js");
 const MODULE = "cpr-neon-market";
 const NAH = "cpr-neon-at-home";
-const VAS = "mmutons-cyberpunk-red-vas";
 
 // Neon At Home's API: record what the shop asks it to do.
 const nahCalls = [];
@@ -59,9 +60,14 @@ eq("fabrication materials one category lower", [[100, "premium"], [500, "expensi
 const fp = T.fabricatePlan(tech, { itemData: pistol });
 eq("fabricate a pistol", [fp.base, fp.dv, fp.materials, fp.fee], [15, 17, 50, 50]);
 
-const vas = { name: "Thorton Mackinaw", flags: { core: { sheetClass: `${VAS}.VehicleSheet` }, [VAS]: { positions: [{ skills: "Drive Land Vehicle, Evasion" }] } } };
-eq("VAS vehicle detected, land", [T.isVasVehicle(vas), T.vasKind(vas)], [true, "vehicleLand"]);
-eq("VAS air by pilot skill", T.vasKind({ name: "Car", flags: { [VAS]: { positions: [{ skills: "Pilot Air Vehicle" }] } } }), "vehicleAir");
+for (const shape of SHAPES) {
+  const driven = (skill, kind = "land", name = "Thorton Mackinaw") => ({ name, flags: seated(shape, [{ id: "d", name: "Driver", kind: "driver", skills: [skill, "Evasion"] }], kind) });
+  eq(`${shape}: vehicle actor detected`, [T.isVehicleActor(driven("Drive Land Vehicle")), T.isVehicleActor({ name: "Someone", flags: {} })], [true, false]);
+  eq(`${shape}: land, air, sea`, [["Drive Land Vehicle", "land"], ["Pilot Air Vehicle", "air"], ["Pilot Sea Vehicle", "sea"]].map(([s, k]) => T.vehicleActorKind(driven(s, k))), ["vehicleLand", "vehicleAir", "vehicleSea"]);
+  const suit = { name: "Standard-C", flags: { ...seated(shape, [{ id: "p", name: "Pilot", kind: "suit" }], "suit"), "cpr-neon-hub": { acpa2070: {} } } };
+  eq(`${shape}: a bicycle by Basic Tech, powered armor by Weaponstech`, [driven("Athletics", "bike"), suit].map((a) => T.KIND_SKILL[T.vehicleActorKind(a)]), ["basicTech", "weaponstech"]);
+}
+eq("the older sheet's vehicle with no driving Skill: by its name", T.vehicleActorKind({ name: "Speedboat", flags: seated(OLD, [{ id: "d", name: "Driver" }]) }), "vehicleSea");
 
 /* ---------- jobs ---------- */
 
@@ -103,20 +109,24 @@ const run = (kind, customer, shop, params = {}, user = player) =>
   await run("repair", customer, shop, { itemId: "vest" });
   eq("armor SP restored, worn SP synced", [vest.system.bodyLocation.ablation, customer.system.externalData.currentArmorBody.value], [0, 11]);
 }
-{
+for (const shape of SHAPES) {
   const { shop, customer } = setup();
-  const car = new MockActor({ id: "car", name: "Mackinaw", hp: [10, 50], flags: { core: { sheetClass: `${VAS}.VehicleSheet` }, [VAS]: { positions: [{ id: "d", skills: "Drive Land Vehicle", bulletproofGlass: true, glassHp: 2, glassHpMax: 10 }] } } });
+  const car = new MockActor({ id: "car", name: "Mackinaw", hp: [10, 50], flags: seated(shape, [{ id: "d", name: "Driver", kind: "driver", skills: ["Drive Land Vehicle"], glass: { hp: 2, max: 10 } }, { id: "p", name: "Back Seat", kind: "passenger" }]) });
   car.add({ id: "plate", name: "Plating", type: "armor", system: { bodyLocation: { sp: 13, ablation: 4 } } });
   car.add({ id: "crit", name: "Engine Damage", type: "criticalInjury", system: {} });
   register(shop, customer, car);
-  eq("vehicle at 10/50 SDP is Major damage", T.vasDamage(car).level, "major");
+  eq(`${shape}: vehicle at 10/50 SDP is Major damage`, T.vehicleActorDamage(car).level, "major");
   dice.push(5);
   const r = await run("vehicle", customer, shop, { actorUuid: car.uuid });
-  eq("vehicle repaired to perfect", [r.success, car.system.derivedStats.hp.value, car.items.get("plate").system.bodyLocation.ablation, car.flags[VAS].positions[0].glassHp, car.items.has("crit")], [true, 50, 0, 10, false]);
-  eq("Major vehicle labor", customer.system.wealth.value, 4900);
+  eq(`${shape}: vehicle repaired to perfect`, [r.success, car.system.derivedStats.hp.value, car.items.get("plate").system.bodyLocation.ablation, VehicleSource.seats(car).map((s) => s.glass.hp), car.items.has("crit")], [true, 50, 0, [10, 0], false]);
+  eq(`${shape}: Major vehicle labor`, customer.system.wealth.value, 4900);
   car.owner = false;
   car.system.derivedStats.hp.value = 1;
   await throws("someone else's vehicle", () => run("vehicle", customer, shop, { actorUuid: car.uuid }), "NotOwner");
+  // Its driver has full access while they sit in it: lent, not theirs.
+  car.owner = true;
+  car.flags[NEW] = { ...car.flags[NEW], loans: { [player.id]: { given: 3, before: null } } };
+  await throws("a vehicle on loan", () => run("vehicle", customer, shop, { actorUuid: car.uuid }), "NotOwner");
 }
 {
   const { shop, customer } = setup();

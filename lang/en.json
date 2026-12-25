@@ -112,7 +112,19 @@
       "ForN": "for {n}",
       "Upgraded": "Upgraded",
       "SellWithUpgrades": "Its installed upgrades are sold with it.",
-      "SellUnloads": "It will be unloaded first; the rounds go back to your ammo."
+      "SellUnloads": "It will be unloaded first; the rounds go back to your ammo.",
+      "CartBlocked": "Buy from a shop instead. This window is for browsing only."
+    },
+    "Finder": {
+      "Title": "Find in shops",
+      "Action": "Find in shops",
+      "Far": "Get closer to buy",
+      "None": "No shop you know of sells this. Only shops you can see or have been introduced to are listed.",
+      "NoneGM": "No open shop stocks this item."
+    },
+    "ShopFirst": {
+      "Title": "Neon Market: purchases go through shops",
+      "Body": "Since Neon Market 1.7.0, players can browse Cyberpunk RED's item browser but not buy from it. Its buy button shows which shops sell the item instead. To let players buy there again, open Configure Settings, then Neon Market, and set \"Buying from RED's item browser\" to \"Players can buy there\"."
     },
     "Approval": {
       "Title": "Approve trade",
@@ -146,6 +158,7 @@
       "NothingToSell": "Pick something to sell first.",
       "CannotSell": "The shop won't take that item. Installed cyberware, core items and unpriced items can't be sold.",
       "ShopBroke": "The shop only has {funds} in cash. Sell less or try another shop.",
+      "ShopChanged": "The shop changed while the GM was deciding. Check your cart and try again.",
       "BadActor": "That character or shop no longer exists.",
       "NotOwner": "You can only trade for characters you own.",
       "NoWealth": "{name} has no eurobuck wallet, so it can't trade.",
@@ -185,6 +198,12 @@
       "ShowTiers": {
         "Name": "Show price categories",
         "Hint": "Label items Cheap, Everyday, Costly and so on, using the core rulebook's price categories."
+      },
+      "SystemCart": {
+        "Name": "Buying from RED's item browser",
+        "Hint": "Cyberpunk RED's own item browser lets players buy anything in the enabled compendia at list price, without a shop. With browsing only, the default, its buy button shows which of your shops sell the item instead.",
+        "Allow": "Players can buy there",
+        "Browse": "Browsing only"
       },
       "Duck": {
         "Name": "Scene music while shopping",
@@ -229,6 +248,7 @@
       "LabelsHint": "Leave blank to use the default wording.",
       "Markup": "Price change (%)",
       "CatalogHint": "Drag items or item folders from the sidebar or a compendium onto a category. Leave price blank to use the market price for one purchase (ammo is priced per 10 rounds, as in the rulebook). Stock -1 means unlimited.",
+      "BrowseItems": "Browse all items",
       "ImportInventory": "Copy this actor's items",
       "NothingToImport": "This actor has no priced items to copy.",
       "Imported": "Copied {n} items into a new category.",
@@ -554,7 +574,7 @@
       },
       "Empty": {
         "repair": "Nothing needs fixing.",
-        "repairNoNah": "Nothing needs fixing. Neon At Home tracks Damaged and Destroyed gear; without it, only ablated armor and VAS vehicles show here.",
+        "repairNoNah": "Nothing needs fixing. Neon At Home tracks Damaged and Destroyed gear; without it, only ablated armor and vehicles show here.",
         "upgrade": "Nothing here can take an upgrade.",
         "fabricate": "No blueprints yet. The GM adds them in the tech shop settings, and successful inventions land here.",
         "invent": "",

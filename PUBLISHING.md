@@ -57,9 +57,8 @@ so a bad update never reaches your players.
 - `1.2.0`: new features that don't break existing shops
 - `2.0.0`: changes that need GMs to redo shop settings
 
-## Moving to Foundry v13
+## Foundry and system versions
 
-When the Cyberpunk RED team releases their v13 system, test the module there, then set
-`"compatibility": { "minimum": "12", "verified": "13" }` in `module.json` and release as usual.
-The CPR data fields the module relies on are listed in the README; re-check those against
-the new system version first.
+Since 1.6.0 the module needs Foundry V13 and Cyberpunk RED 0.93. When either has a new major
+version, test there, then change `compatibility` and the system's versions in `module.json`.
+The CPR data fields the module relies on are listed in the README; re-check those first.

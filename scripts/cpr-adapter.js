@@ -1,10 +1,17 @@
 import { MODULE_ID, SYSTEM_ID, UNSELLABLE_TYPES } from "./constants.js";
+import { getTree, setTree } from "./item-migrate.js";
 
 const { getProperty, hasProperty, deepClone } = foundry.utils;
 
+/** Module id to the item flag that makes a garment what it is. Neon Style 2070's clothes use both. */
+const CLOTHES_FLAGS = {
+  "night-city-style-over-all": "styleData",
+  "cpr-neon-hub": "fashion"
+};
+
 /**
  * Everything that knows about the Cyberpunk RED - CORE data model lives here.
- * Verified against the CPR v0.92.4 source (datamodels, cpr-actor.js, cpr-container-sheet.js).
+ * Verified against the CPR v0.93.2 source (datamodels, cpr-actor.js, cpr-container-sheet.js).
  * Each accessor checks that the path exists before using it, so a future
  * system release that renames a field degrades to "no data" instead of
  * throwing in the middle of a trade.
@@ -18,7 +25,7 @@ export const CPR = {
   /*  Wealth (eurobucks)                      */
   /* ---------------------------------------- */
 
-  /** Characters and container actors carry a wealth ledger in CPR 0.92; mooks do not. */
+  /** Characters and container actors carry a wealth ledger in CPR 0.93; mooks do not. */
   hasWealth(actor) {
     return !!actor
       && hasProperty(actor, "system.wealth.value")
@@ -48,25 +55,73 @@ export const CPR = {
     await this.changeLedger(actor, "wealth", delta, reason, userName);
   },
 
+  /** Throw the "noFunds" error when an actor can't cover an amount. */
+  requireFunds(actor, total) {
+    const wealth = this.getWealth(actor);
+    if (wealth >= total) return;
+    const err = new Error(game.i18n.format("NEONMARKET.Error.NotEnoughFunds", {
+      name: actor.name, total: `${total.toLocaleString(game.i18n.lang)}eb`, wealth: `${wealth.toLocaleString(game.i18n.lang)}eb`
+    }));
+    err.code = "noFunds";
+    throw err;
+  },
+
   /**
    * Change any CPR ledger property (wealth, derivedStats.hp, derivedStats.humanity) and record
    * it the way CPRActor.deltaLedgerProperty does, but awaited. Returns the change actually made,
    * which is smaller than asked when `max` caps it.
+   *
+   * Neon Market's own changes run one at a time on the active GM's client, but RED's cart and
+   * character sheets write from the player's client. Both write a total, not a difference, so
+   * when such a write crosses ours one of them is lost. If that happens while ours is under way,
+   * our change is made again on top of theirs.
    */
   async changeLedger(actor, prop, delta, reason, userName = game.user.name, { max = null } = {}) {
-    const before = Math.trunc(Number(getProperty(actor, `system.${prop}.value`)) || 0);
-    let total = before + Math.trunc(Number(delta) || 0);
-    if (max !== null) total = Math.min(total, Math.max(before, max));
-    const change = total - before;
-    if (!change) return 0;
-    const key = change > 0 ? "CPR.ledger.increaseSentence" : "CPR.ledger.decreaseSentence";
-    const sentence = game.i18n.has(key)
-      ? game.i18n.format(key, { property: prop, amount: Math.abs(change), total })
-      : `${prop} ${change > 0 ? "increased" : "decreased"} by ${Math.abs(change)} to ${total}`;
-    const transactions = deepClone(getProperty(actor, `system.${prop}.transactions`) ?? []);
-    transactions.push([sentence, userName ? `${reason} - ${userName}` : reason]);
-    await actor.update({ [`system.${prop}.value`]: total, [`system.${prop}.transactions`]: transactions });
-    return change;
+    const read = () => ({
+      value: Math.trunc(Number(getProperty(actor, `system.${prop}.value`)) || 0),
+      transactions: deepClone(getProperty(actor, `system.${prop}.transactions`) ?? [])
+    });
+    let base = read();
+    let crossed = false;
+    for (;;) {
+      let total = base.value + Math.trunc(Number(delta) || 0);
+      if (max !== null) total = Math.min(total, Math.max(base.value, max));
+      const change = total - base.value;
+      const broke = crossed && prop === "wealth" && change < 0 && total < 0;
+      if (!change || broke) {
+        // Our crossed write may have replaced theirs: put theirs back before leaving.
+        if (crossed) await this._writeLedger(actor, prop, base.value, base.transactions, read);
+        if (broke) this.requireFunds(actor, -change);
+        return 0;
+      }
+      const key = change > 0 ? "CPR.ledger.increaseSentence" : "CPR.ledger.decreaseSentence";
+      const sentence = game.i18n.has(key)
+        ? game.i18n.format(key, { property: prop, amount: Math.abs(change), total })
+        : `${prop} ${change > 0 ? "increased" : "decreased"} by ${Math.abs(change)} to ${total}`;
+      const entry = [sentence, userName ? `${reason} - ${userName}` : reason];
+      const other = await this._writeLedger(actor, prop, total, [...base.transactions, entry], read);
+      // A write that already carries our entry was made after ours arrived, so nothing was lost.
+      const kept = !other || JSON.stringify(other.transactions[base.transactions.length]) === JSON.stringify(entry);
+      if (kept) return change;
+      base = other;
+      crossed = true;
+    }
+  },
+
+  /** Write a ledger and return the last state another client gave it meanwhile, or null. */
+  async _writeLedger(actor, prop, value, transactions, read) {
+    const token = foundry.utils.randomID();
+    let other = null;
+    const hook = Hooks.on("updateActor", (doc, changes, options) => {
+      if (doc.uuid !== actor.uuid || options?.neonMarketLedger === token) return;
+      if (hasProperty(changes, `system.${prop}`)) other = read();
+    });
+    try {
+      await actor.update({ [`system.${prop}.value`]: value, [`system.${prop}.transactions`]: transactions }, { neonMarketLedger: token });
+    } finally {
+      Hooks.off("updateActor", hook);
+    }
+    return other;
   },
 
   /* ---------------------------------------- */
@@ -112,6 +167,16 @@ export const CPR = {
     return this.isStackable(itemLike) ? Math.max(1, this.getAmount(itemLike)) : 1;
   },
 
+  /**
+   * Fashion modules keep a garment's colors, faction or bloodstains in its flags. Two garments that
+   * differ there are different things, and stacking them would lose one set. Only active modules count.
+   */
+  sameClothes(a, b) {
+    if (a.type !== "clothing") return true;
+    return Object.entries(CLOTHES_FLAGS).every(([id, key]) => !game.modules.get(id)?.active
+      || foundry.utils.objectsEqual(getProperty(a, `flags.${id}.${key}`) ?? {}, getProperty(b, `flags.${id}.${key}`) ?? {}));
+  },
+
   /** A sensible lot when turning an actor's stack into a listing: a box of 10 for per-ten ammo, else 1. */
   defaultLot(itemLike) {
     return this.isPricedPerTen(itemLike) ? 10 : 1;
@@ -129,6 +194,11 @@ export const CPR = {
   /** isInstalled is a getter on CPR's installable schema, so it only works on live documents. */
   isInstalled(item) {
     return !!getProperty(item, "system.isInstalled");
+  },
+
+  /** Does a shop listing's saved data carry upgrades? */
+  isUpgraded(itemData) {
+    return getTree(itemData).length > 0;
   },
 
   hasInstalled(item) {
@@ -162,12 +232,9 @@ export const CPR = {
       .filter((o) => o?.type !== "ammo")
       .map((o) => {
         const copy = deepClone(o);
-        if (copy.flags?.cprInstallTree) {
-          copy.flags.cprInstallTree = this._pruneTree(copy.flags.cprInstallTree);
-          const ids = copy.flags.cprInstallTree.map((c) => c._id);
-          if (hasProperty(copy, "system.installedItems.list")) copy.system.installedItems.list = ids;
-          if (!ids.length) delete copy.flags.cprInstallTree;
-        }
+        const children = this._pruneTree(getTree(copy));
+        setTree(copy, children);
+        if (hasProperty(copy, "system.installedItems.list")) copy.system.installedItems.list = children.map((c) => c._id);
         if (hasProperty(copy, "system.magazine.value")) copy.system.magazine.value = 0;
         return copy;
       });
@@ -176,7 +243,7 @@ export const CPR = {
   /**
    * Turn an item document into the data we keep in a shop listing.
    * Installed upgrades are kept the way CPR's own container shop keeps them:
-   * as object data in flags.cprInstallTree, with installedItems.list left non-empty
+   * as object data in flags["cyberpunk-red-core"].cprInstallTree, with installedItems.list left non-empty
    * so CPRActor.createEmbeddedDocuments rebuilds them on the new owner.
    */
   snapshot(item) {
@@ -189,18 +256,21 @@ export const CPR = {
     data.flags ??= {};
 
     let tree = [];
-    if (item.isEmbedded && this.hasInstalled(item) && typeof item.createInstalledObjectData === "function") {
+    if (item.pack && !item.isEmbedded) {
+      // A compendium item's upgrades aren't documents: RED stores them in the flag (CPRItem#toCompendium).
+      tree = this._pruneTree(deepClone(getTree(data)));
+    } else if (this.hasInstalled(item) && typeof item.createInstalledObjectData === "function") {
+      // On an actor these are its own items; in the Items sidebar, other world items.
       try {
         tree = this._pruneTree(item.createInstalledObjectData());
       } catch (err) {
         console.warn(`${MODULE_ID} | could not read installed items of ${item.name}`, err);
       }
     }
+    setTree(data, tree);
     if (tree.length) {
-      data.flags.cprInstallTree = tree;
       data.system.installedItems.list = tree.map((o) => o._id);
     } else {
-      delete data.flags.cprInstallTree;
       if (hasProperty(data, "system.installedItems.list")) data.system.installedItems.list = [];
     }
     if (hasProperty(data, "system.installedItems.usedSlots") && !tree.length) data.system.installedItems.usedSlots = 0;
@@ -243,7 +313,7 @@ export const CPR = {
     return key && game.i18n.has(key) ? game.i18n.localize(key) : this.titleCase(fallback);
   },
 
-  /** Short, readable stat chips for the detail pane. Paths match the CPR 0.92 datamodels. */
+  /** Short, readable stat chips for the detail pane. Paths match the CPR 0.93 datamodels. */
   statLines(itemLike) {
     const s = itemLike?.system ?? {};
     const out = [];

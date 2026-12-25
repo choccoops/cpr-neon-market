@@ -2,11 +2,12 @@ import { MODULE_ID, TEMPLATE_PATH } from "../constants.js";
 import { CPR } from "../cpr-adapter.js";
 import { ShopSocket } from "../socket.js";
 import { formatEb } from "../shop-data.js";
+import { VehicleSource } from "../vehicle-source.js";
 import { venueLinks, openVenue, closeOtherVenues } from "../venues.js";
 import { getTech, normalizeTech, VEHICLE_DAMAGE } from "../tech/tech-data.js";
-import { nahApi, vasActive, timeText } from "../tech/tech-ops.js";
+import { nahApi, vehicleSheetActive, timeText } from "../tech/tech-ops.js";
 import {
-  UPGRADES, INVENTION_KINDS, isGear, isVasVehicle, vasDamage, repairNeeds, repairPlan, repairFee, vasRepairPlan,
+  UPGRADES, INVENTION_KINDS, isGear, isVehicleActor, vehicleActorDamage, repairNeeds, repairPlan, repairFee, vehicleActorRepairPlan,
   upgradesFor, upgradePlan, fabricatePlan, chanceText, marketPrice, categoryOf
 } from "../tech/tech-rules.js";
 import { TUP_ICON, tupFits, tupVisible, tupInstallPlan, kitTup } from "../tech/tups.js";
@@ -91,7 +92,7 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Re-render any open tech shop affected by a change to this actor (the shop, the customer or their vehicle). */
   static refreshFor(actor) {
     for (const app of this.instances.values()) {
-      if (app.shopActor.uuid === actor.uuid || app.techState.customerUuid === actor.uuid || isVasVehicle(actor)) app.render();
+      if (app.shopActor.uuid === actor.uuid || app.techState.customerUuid === actor.uuid || isVehicleActor(actor)) app.render();
     }
   }
 
@@ -108,13 +109,15 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this.rendered) this.render();
   }
 
-  /** VAS vehicles this customer's players own (the GM sees those of whoever plays the customer). */
+  /** Vehicle actors this customer's players own (the GM sees those of whoever plays the customer). */
   #vehicles(customer) {
-    if (!vasActive() || !customer) return [];
+    if (!vehicleSheetActive() || !customer) return [];
+    // A driver's access to somebody else's vehicle doesn't make it theirs.
+    const owns = (user, a) => a.testUserPermission(user, "OWNER") && !VehicleSource.isOnLoan(user, a);
     const players = game.users.filter((u) => !u.isGM && customer.testUserPermission(u, "OWNER"));
-    return game.actors.filter((a) => isVasVehicle(a) && (game.user.isGM
-      ? players.some((u) => a.testUserPermission(u, "OWNER"))
-      : a.testUserPermission(game.user, "OWNER")));
+    return game.actors.filter((a) => isVehicleActor(a) && (game.user.isGM
+      ? players.some((u) => owns(u, a))
+      : owns(game.user, a)));
   }
 
   /* ---------------------------------------- */
@@ -191,11 +194,11 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     if (s.tab === "repair") {
       for (const owner of owners) {
-        const vas = owner !== customer;
-        if (vas) {
-          const damage = vasDamage(owner);
+        const ride = owner !== customer;
+        if (ride) {
+          const damage = vehicleActorDamage(owner);
           if (damage) {
-            const plan = vasRepairPlan(tech, owner, damage.level);
+            const plan = vehicleActorRepairPlan(tech, owner, damage.level);
             out.push(this.#row({
               key: `vehicle:${owner.uuid}`, kind: "vehicle", actorUuid: owner.uuid, img: owner.img, name: owner.name,
               sub: `${L(`NEONMARKET.Tech.Damage.${damage.level}`)} · ${L("NEONMARKET.Tech.Sdp", { value: damage.hp.value, max: damage.hp.max })}`,
@@ -210,7 +213,7 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
           const plan = needs.beyondRepair ? null : repairPlan(tech, item, { vehicleDamage });
           out.push(this.#row({
             key: `repair:${owner.uuid}:${item.id}`, kind: "repair", actorUuid: owner.uuid, itemId: item.id, img: item.img,
-            name: vas ? `${item.name} (${owner.name})` : item.name, sub: this.#needsText(needs),
+            name: ride ? `${item.name} (${owner.name})` : item.name, sub: this.#needsText(needs),
             needs, isVehicleItem: item.type === "vehicle" && needs.condition !== "destroyed", timeText: timeText(plan),
             blocked: needs.beyondRepair ? L("NEONMARKET.Tech.Error.BeyondRepair", { item: item.name }) : plan ? null : L("NEONMARKET.Tech.Error.NoSkill")
           }, plan, plan ? repairFee(tech, plan) : 0, 0, wealth));
@@ -218,18 +221,18 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     } else if (s.tab === "upgrade") {
       for (const owner of owners) {
-        const vas = owner !== customer;
-        const docs = vas ? [owner, ...owner.items.filter((i) => isGear(i))] : customer.items.filter((i) => isGear(i));
+        const ride = owner !== customer;
+        const docs = ride ? [owner, ...owner.items.filter((i) => isGear(i))] : customer.items.filter((i) => isGear(i));
         for (const doc of docs) {
-          const isActor = doc === owner && vas;
-          const options = upgradesFor(doc, { vas: isActor });
+          const isActor = doc === owner && ride;
+          const options = upgradesFor(doc, { ride: isActor });
           if (!options.length) continue;
           const key = `upgrade:${owner.uuid}:${isActor ? "" : doc.id}`;
           const chosen = options.includes(s.upgrade[key]) ? s.upgrade[key] : options[0];
-          const plan = upgradePlan(tech, doc, { vas: isActor });
+          const plan = upgradePlan(tech, doc, { ride: isActor });
           out.push(this.#row({
             key, kind: "upgrade", actorUuid: owner.uuid, itemId: isActor ? null : doc.id, img: doc.img,
-            name: vas && !isActor ? `${doc.name} (${owner.name})` : doc.name,
+            name: ride && !isActor ? `${doc.name} (${owner.name})` : doc.name,
             sub: L("NEONMARKET.Tech.UpgradeCount", { n: options.length }),
             options, chosen, timeText: timeText(plan), blocked: plan ? null : L("NEONMARKET.Tech.Error.NoSkill")
           }, plan, plan?.fee, plan?.materials, wealth));
@@ -255,7 +258,7 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
         }
         const targets = this.#tupTargets(tup, owners, customer);
         const target = targets.find((t) => t.value === s.tupTarget[key]) ?? targets[0];
-        const plan = target ? tupInstallPlan(tech, tup, target.doc, { vas: target.vas, kit: !!kit }) : null;
+        const plan = target ? tupInstallPlan(tech, tup, target.doc, { ride: target.ride, kit: !!kit }) : null;
         out.push(this.#row({
           ...base, kind: "tupInstall", targets, target, install: plan, actorUuid: target?.actorUuid, itemId: target?.itemId,
           timeText: plan ? timeText(plan) : null,
@@ -278,15 +281,15 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return out;
   }
 
-  /** Items (and VAS vehicles) this TUp could be installed in: the customer's and their vehicles'. */
+  /** Items (and vehicle actors) this TUp could be installed in: the customer's and their vehicles'. */
   #tupTargets(tup, owners, customer) {
     const out = [];
     for (const owner of owners) {
-      const vas = owner !== customer;
-      if (vas && tupFits(tup, owner, { vas: true })) out.push({ value: `${owner.uuid}|`, label: owner.name, doc: owner, vas: true, actorUuid: owner.uuid, itemId: null });
+      const ride = owner !== customer;
+      if (ride && tupFits(tup, owner, { ride: true })) out.push({ value: `${owner.uuid}|`, label: owner.name, doc: owner, ride: true, actorUuid: owner.uuid, itemId: null });
       for (const item of owner.items) {
         if (!tupFits(tup, item)) continue;
-        out.push({ value: `${owner.uuid}|${item.id}`, label: vas ? `${item.name} (${owner.name})` : item.name, doc: item, vas: false, actorUuid: owner.uuid, itemId: item.id });
+        out.push({ value: `${owner.uuid}|${item.id}`, label: ride ? `${item.name} (${owner.name})` : item.name, doc: item, ride: false, actorUuid: owner.uuid, itemId: item.id });
       }
     }
     return out;

@@ -1,10 +1,10 @@
 import { dice, chat, MockActor, register, eq, throws, done, load, player, dialogAnswers } from "./helpers/foundry.mjs";
+import { SHAPES, seated } from "./helpers/shapes.mjs";
 
 const U = await load("scripts/tech/tups.js");
 const D = await load("scripts/tech/tech-data.js");
 const { TechOps } = await load("scripts/tech/tech-ops.js");
 const MODULE = "cpr-neon-market";
-const VAS = "mmutons-cyberpunk-red-vas";
 const L = (k) => k;
 
 /* ---------- rules ---------- */
@@ -26,8 +26,12 @@ const arm = { name: "Cyberarm", type: "cyberware", system: { type: "cyberArm", p
 eq("ranged TUp fits a pistol, not a knife", [U.tupFits(hot, pistol), U.tupFits(hot, knife)], [true, false]);
 eq("cyberlimb TUp fits a cyberarm", U.tupFits(D.normalizeTup({ name: "x", fits: "cyberlimb" }), arm), true);
 eq("one upgrade per item", U.tupFits(hot, { ...pistol, flags: { [MODULE]: { maker: { upgrade: "quality" } } } }), false);
-const car = { name: "Mackinaw", flags: { [VAS]: { positions: [{ skills: "Drive Land Vehicle" }] } } };
-eq("vehicle TUps go on VAS vehicles", [U.tupFits(D.normalizeTup({ name: "x", fits: "vehicle" }), car, { vas: true }), U.tupFits(hot, car, { vas: true })], [true, false]);
+for (const shape of SHAPES) {
+  const car = { name: "Mackinaw", flags: seated(shape, [{ id: "d", name: "Driver", kind: "driver", skills: ["Drive Land Vehicle"] }]) };
+  const tuned = D.normalizeTup({ name: "x", fits: "vehicle" });
+  eq(`${shape}: vehicle TUps go on vehicle actors`, [U.tupFits(tuned, car, { ride: true }), U.tupFits(hot, car, { ride: true })], [true, false]);
+  eq(`${shape}: with checks on, its Tech Skill`, U.tupInstallPlan({ ...tech, options: { ...tech.options, tupAutoSuccess: false } }, tuned, car, { ride: true }).check.skill, "landVehicle");
+}
 
 let p = U.tupInstallPlan(tech, hot, pistol);
 eq("install in a 100eb pistol: Cost #1 100 + Cost #2 1000 + half as labor, a day, no check", [p.cost1, p.cost2, p.labor, p.materials, p.time, p.check], [100, 1000, 550, 1100, "1d", null]);
