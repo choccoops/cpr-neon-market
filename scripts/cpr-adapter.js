@@ -404,6 +404,21 @@ export const CPR = {
     return [...seen.values()];
   },
 
+  /**
+   * Who an open window trades for: the one picked while they're still this user's, else the default.
+   * Returns { uuid, choices }, with `uuid` always among the choices, so what the list shows is who pays.
+   */
+  pickBuyer(uuid, user = game.user) {
+    const choices = this.buyerCandidates(user);
+    const picked = uuid ? choices.find((a) => a.uuid === uuid) ?? fromUuidSync(uuid) : null;
+    if (picked && this.hasWealth(picked) && (user.isGM || picked.testUserPermission(user, "OWNER"))) {
+      // A token picked earlier may not be selected any more.
+      if (!choices.includes(picked)) choices.push(picked);
+      return { uuid, choices };
+    }
+    return { uuid: choices[0]?.uuid ?? null, choices };
+  },
+
   defaultBuyer(user = game.user) {
     return this.buyerCandidates(user)[0] ?? null;
   }

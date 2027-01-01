@@ -124,6 +124,11 @@ globalThis.game = {
   modules: { get: (id) => modules.get(id) }
 };
 
+/** As Foundry's server does: a write by somebody who doesn't own the document fails, whoever the code thought it was. */
+function permit(actor, what) {
+  if (!game.user.isGM && !actor?.testUserPermission(game.user, "OWNER")) throw new Error(`User ${game.user.name} lacks permission to ${what}`);
+}
+
 class Coll extends Map {
   filter(fn) { return [...this.values()].filter(fn); }
   find(fn) { return [...this.values()].find(fn); }
@@ -139,10 +144,10 @@ export class MockItem extends Item {
     this.flags ??= {};
     this.effects = new Coll();
   }
-  async delete() { this.parent.items.delete(this.id); }
-  async update(changes) { for (const [k, v] of Object.entries(changes)) setProperty(this, k, v); }
+  async delete() { permit(this.parent, "delete Item"); this.parent.items.delete(this.id); }
+  async update(changes) { permit(this.parent, "update Item"); for (const [k, v] of Object.entries(changes)) setProperty(this, k, v); }
   getFlag(scope, key) { return this.flags[scope]?.[key]; }
-  async setFlag(scope, key, v) { (this.flags[scope] ??= {})[key] = v; }
+  async setFlag(scope, key, v) { permit(this.parent, "update Item"); (this.flags[scope] ??= {})[key] = v; }
   async unsetFlag(scope, key) { delete this.flags[scope]?.[key]; }
 }
 
@@ -172,12 +177,15 @@ export class MockActor extends Actor {
     this.items.set(i.id, i);
     return i;
   }
-  testUserPermission() { return this.owner; }
+  /** `owner`: true for everybody, a user id for that player, false for nobody. `limited`: everybody sees its name. */
+  testUserPermission(user, level) {
+    return !!user.isGM || this.owner === true || this.owner === user.id || (level === "LIMITED" && !!this.limited);
+  }
   getFlag(scope, key) { return this.flags[scope]?.[key]; }
-  async setFlag(scope, key, v) { (this.flags[scope] ??= {})[key] = v; }
-  async update(changes) { for (const [k, v] of Object.entries(changes)) setProperty(this, k, v); }
-  async createEmbeddedDocuments(_t, list) { return list.map((d) => this.add({ id: `new${++n}`, ...d })); }
-  async deleteEmbeddedDocuments(_t, ids) { for (const id of ids) this.items.delete(id); }
+  async setFlag(scope, key, v) { permit(this, "update Actor"); (this.flags[scope] ??= {})[key] = v; }
+  async update(changes) { permit(this, "update Actor"); for (const [k, v] of Object.entries(changes)) setProperty(this, k, v); }
+  async createEmbeddedDocuments(_t, list) { permit(this, "create Item"); return list.map((d) => this.add({ id: `new${++n}`, ...d })); }
+  async deleteEmbeddedDocuments(_t, ids) { permit(this, "delete Item"); for (const id of ids) this.items.delete(id); }
   async installItems(items) { for (const i of items) i.system.isInstalled = true; this.installed = items.map((i) => i.id); return true; }
   async loseHumanityValue(items, mode) { this.lostFor = items.map((i) => i.id); this.lossMode = mode; }
 }

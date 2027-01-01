@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.8.2
+
+Checked from a player's seat: what happens when the one at the keyboard isn't the GM. Checked with unit tests; untested at a live table.
+
+- **You get every copy you pay for.** Buying more than 20 at once of something that doesn't stack charged for all of them and delivered 20.
+- **You pay the price you saw.** If the GM changes a price, a surgery or a sell rate while a player's window still shows the old one, the trade is refused with "the price changed" instead of going through at the other price.
+- **The name in the character menu is who pays.** With no character assigned, or one the player no longer owns, the menu showed a name while nobody, or somebody else, was set as the buyer.
+- **A GM who leaves mid-trade is noticed at once.** The player is told nothing was bought. A request the player's client has given up on is no longer carried out later, for instance when an approval is clicked after the wait ran out.
+- **Closed means closed for players.** They get a message instead of a window they can't use, and an open window closes when the GM closes the shop, clinic or tech shop. A closed shop the GM presents still opens, and says it's closed.
+- **Hidden shopkeepers don't trade.** When every token of a venue on the player's scene is hidden, the GM's client refuses, unless the GM presented the shop or the player has Limited permission on its actor. Venues without a token there still work from tiles and macros.
+- **Buying back is refused when the shop doesn't offer it,** on the GM's side too.
+- **A destroyed vehicle costs what the window says.** The price shown was for destroyed, the price charged was for its SDP alone.
+- **One Quick Fix per injury.** A second one forgot which effects to bring back when the first wore off.
+- **Windows keep up:** changes to an actor reach windows opened from its tokens, and the sell rate, price categories, a player's character and ownership redraw them.
+- **Pressing G** without a token or character, near a shopkeeper, now says what's missing. *Show to players* no longer opens the shop on another GM's screen.
+
 ## 1.8.1
 
 Checked against Foundry 13.351's and Cyberpunk RED 0.93.3's own code. Still untested at a live table.

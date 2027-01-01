@@ -2,6 +2,7 @@ import { MODULE_ID } from "../constants.js";
 import { Compat } from "../compat.js";
 import { CPR } from "../cpr-adapter.js";
 import { ShopSocket } from "../socket.js";
+import { requireAccess } from "../venues.js";
 import { ServiceRunner } from "../services/service-runner.js";
 import { getClinic, THERAPIES } from "./clinic-data.js";
 import {
@@ -24,7 +25,7 @@ export class ClinicOps {
     Hooks.on("updateWorldTime", () => this.expireQuickFixes());
   }
 
-  static async run({ kind, patientUuid, clinicUuid, params = {} }, user) {
+  static async run({ kind, patientUuid, clinicUuid, params = {}, expected }, user) {
     const patient = await fromUuid(patientUuid);
     const clinicActor = await fromUuid(clinicUuid);
     if (!(patient instanceof Actor) || !(clinicActor instanceof Actor)) throw this.#error("NEONMARKET.Error.BadActor");
@@ -33,6 +34,7 @@ export class ClinicOps {
 
     const clinic = getClinic(clinicActor);
     if (!clinic.enabled && !user.isGM) throw this.#error("NEONMARKET.Clinic.Error.Closed");
+    requireAccess(clinicActor, user);
     if (!clinic.services[kind]) throw this.#error("NEONMARKET.Clinic.Error.NoService");
 
     const job = this.#plan(kind, clinic, patient, params);
@@ -50,7 +52,8 @@ export class ClinicOps {
         feesToActor: clinic.options.feesToActor,
         labels: { customer: "NEONMARKET.Clinic.Card.Patient", staff: "NEONMARKET.Clinic.Card.Doctor" }
       },
-      job
+      job,
+      expected
     });
   }
 
@@ -97,6 +100,8 @@ export class ClinicOps {
         if (kind === "treatment" && injury.system?.treatment?.type === "quickFix") {
           throw this.#error("NEONMARKET.Clinic.Error.QuickFixHeals", { injury: injury.name });
         }
+        // A second one would forget which effects the first switched off.
+        if (kind === "quickFix" && this.isQuickFixed(injury)) throw this.#error("NEONMARKET.Clinic.QuickFixedToday");
         const plan = kind === "quickFix" ? quickFixPlan(clinic, injury, { cyber }) : treatmentPlan(clinic, injury, { cyber });
         if (!plan) throw this.#error(kind === "quickFix" ? "NEONMARKET.Clinic.Error.NoQuickFix" : "NEONMARKET.Clinic.Error.NoTreatment", { injury: injury.name });
         return {

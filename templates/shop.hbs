@@ -4,7 +4,7 @@
 
   {{#if closedBanner}}
   <div class="nm-banner-closed">
-    <i class="fa-solid fa-lock"></i> {{localize "NEONMARKET.UI.ClosedToPlayers"}}
+    <i class="fa-solid fa-lock"></i> {{#if isGM}}{{localize "NEONMARKET.UI.ClosedToPlayers"}}{{else}}{{localize "NEONMARKET.Error.ShopClosed"}}{{/if}}
   </div>
   {{/if}}
   {{#if preview}}

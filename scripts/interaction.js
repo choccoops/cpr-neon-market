@@ -3,7 +3,7 @@ import { Compat } from "./compat.js";
 import { ShopSocket } from "./socket.js";
 import { isShop } from "./shop-data.js";
 import { ShopApp } from "./apps/shop-app.js";
-import { VENUES, isVenue, primaryVenue, openVenue, chooseVenueSettings } from "./venues.js";
+import { VENUES, isVenue, primaryVenue, openVenue, chooseVenueSettings, rememberShown, forgetShown } from "./venues.js";
 
 /**
  * All the ways a shop, clinic or tech shop gets opened:
@@ -24,7 +24,11 @@ export const Interaction = {
       onDown: () => {
         const token = this.nearestShopToken();
         if (!token) {
+          // Only speak up where there is a shopkeeper to reach, or a token that tried.
           if (canvas?.tokens?.controlled?.length) ui.notifications.info(game.i18n.localize("NEONMARKET.UI.NoShopNearby"));
+          else if (!game.user.isGM && this.shopTokens().length) {
+            ui.notifications.info(game.i18n.localize(this.actingToken() ? "NEONMARKET.UI.NoShopNearby" : "NEONMARKET.UI.NoToken"));
+          }
           return false;
         }
         openVenue(token.actor, primaryVenue(token.actor));
@@ -63,11 +67,14 @@ export const Interaction = {
 
   registerSocketEvents() {
     ShopSocket.on("present", async ({ shopUuid, userIds }) => {
-      if (Array.isArray(userIds) && userIds.length && !userIds.includes(game.user.id)) return;
+      rememberShown(shopUuid, userIds);
+      // Without a list it's for the players, not for a second GM.
+      if (Array.isArray(userIds) && userIds.length ? !userIds.includes(game.user.id) : game.user.isGM) return;
       const actor = await fromUuid(shopUuid);
-      if (actor) ShopApp.open(actor);
+      if (actor) ShopApp.open(actor, { shown: true });
     });
     ShopSocket.on("dismiss", ({ shopUuid }) => {
+      forgetShown(shopUuid);
       ShopApp.instances.get(shopUuid)?.close();
     });
   },
@@ -76,12 +83,14 @@ export const Interaction = {
   present(actor, userIds = null) {
     if (!game.user.isGM) return;
     if (!isShop(actor)) ui.notifications.warn(game.i18n.localize("NEONMARKET.UI.PresentDisabled"));
+    rememberShown(actor.uuid, userIds);
     ShopSocket.emit("present", { shopUuid: actor.uuid, userIds });
     ui.notifications.info(game.i18n.format("NEONMARKET.UI.Presented", { name: actor.name }));
   },
 
   dismiss(actor) {
     if (!game.user.isGM) return;
+    forgetShown(actor.uuid);
     ShopSocket.emit("dismiss", { shopUuid: actor.uuid });
   },
 
@@ -101,16 +110,20 @@ export const Interaction = {
     return Compat.measureDistance(from.center, to.center) <= range + 0.01;
   },
 
+  /** Venue tokens on this scene that this user can walk up to. */
+  shopTokens() {
+    return (canvas?.tokens?.placeables ?? []).filter((t) => t.actor && isVenue(t.actor)
+      // Players only reach NPC venues this way; trading between characters is a separate matter.
+      && (game.user.isGM || (!t.actor.hasPlayerOwner && !t.document.hidden && t.visible)));
+  },
+
   nearestShopToken() {
     const from = this.actingToken();
     if (!from || !canvas?.tokens) return null;
     let best = null;
     let bestDist = Infinity;
-    for (const t of canvas.tokens.placeables) {
-      if (t === from || !t.actor || !isVenue(t.actor)) continue;
-      // Players only reach NPC venues this way; trading between characters is a separate matter.
-      if (!game.user.isGM && t.actor.hasPlayerOwner) continue;
-      if (!game.user.isGM && (t.document.hidden || !t.visible)) continue;
+    for (const t of this.shopTokens()) {
+      if (t === from) continue;
       const d = Compat.measureDistance(from.center, t.center);
       if (d < bestDist) {
         best = t;

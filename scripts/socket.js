@@ -17,9 +17,21 @@ export class ShopSocket {
   static #handlers = new Map();
   static #events = new Map();
   static #queue = Promise.resolve();
+  /** When the player behind the running job stops waiting for it. */
+  static #due = Infinity;
 
   static init() {
     game.socket.on(SOCKET_NAME, (msg, senderId) => this.#onMessage(msg, senderId));
+    // A GM who leaves will never answer: say so now instead of after the whole wait.
+    Hooks.on("userConnected", (user, connected) => {
+      if (connected) return;
+      for (const [id, pending] of this.#pending) {
+        if (pending.gmId !== user.id) continue;
+        clearTimeout(pending.timer);
+        this.#pending.delete(id);
+        pending.reject(new Error(game.i18n.localize("NEONMARKET.Error.GMLeft")));
+      }
+    });
   }
 
   /** Register a GM-side operation handler: async (payload, user) => result. */
@@ -51,22 +63,40 @@ export class ShopSocket {
       const timer = setTimeout(() => {
         this.#pending.delete(requestId);
         reject(new Error(game.i18n.localize("NEONMARKET.Error.Timeout")));
-      }, wait);
-      this.#pending.set(requestId, { resolve, reject, timer });
+      }, wait + LIMITS.answerGraceMs);
+      this.#pending.set(requestId, { resolve, reject, timer, gmId: gm.id });
       game.socket.emit(SOCKET_NAME, {
         kind: "request",
         requestId,
         op,
         payload,
-        gmId: gm.id
+        gmId: gm.id,
+        wait
       });
     });
   }
 
-  static #run(op, payload, user) {
+  /**
+   * Called by a job before it changes anything: a player who was told "the GM didn't answer" must not
+   * be charged when the queue or an approval window gets to their request later.
+   */
+  static requireWaiting() {
+    if (Date.now() > this.#due) throw new Error(game.i18n.localize("NEONMARKET.Error.Timeout"));
+  }
+
+  static #run(op, payload, user, wait = Infinity) {
     const handler = this.#handlers.get(op);
     if (!handler) return Promise.reject(new Error(`Unknown operation: ${op}`));
-    const job = this.#queue.then(() => handler(payload, user));
+    const due = Date.now() + wait;
+    const job = this.#queue.then(async () => {
+      this.#due = due;
+      try {
+        this.requireWaiting();
+        return await handler(payload, user);
+      } finally {
+        this.#due = Infinity;
+      }
+    });
     this.#queue = job.catch(() => null);
     return job;
   }
@@ -80,7 +110,7 @@ export class ShopSocket {
       if (msg.gmId !== game.user.id) return;
       let reply;
       try {
-        const result = await this.#run(msg.op, msg.payload, user);
+        const result = await this.#run(msg.op, msg.payload, user, Number(msg.wait) > 0 ? Number(msg.wait) : Infinity);
         reply = { ok: true, result };
       } catch (err) {
         console.warn(`${MODULE_ID} | request "${msg.op}" from ${user.name} failed:`, err);

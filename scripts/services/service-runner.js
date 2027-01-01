@@ -2,6 +2,7 @@ import { MODULE_ID } from "../constants.js";
 import { Compat } from "../compat.js";
 import { CPR } from "../cpr-adapter.js";
 import { formatEb } from "../shop-data.js";
+import { ShopSocket } from "../socket.js";
 import { rollCheck } from "./service-rules.js";
 
 /**
@@ -24,17 +25,20 @@ export class ServiceRunner {
    * @param {object} o.venue - { name, staff, accent, icon, chargeOnFailure, feesToActor, labels }
    *   labels: { customer, staff } i18n keys for the chat card ("Patient: {name}", "Doctor: {name}")
    * @param {object} o.job
+   * @param {number} [o.expected] - the most the customer agreed to pay; a different price is refused
    */
-  static async run({ user, customer, venueActor, venue, job }) {
+  static async run({ user, customer, venueActor, venue, job, expected }) {
     const fee = Math.max(0, Math.round(job.fee ?? 0));
     const materials = Math.max(0, Math.round(job.materials ?? 0));
     const most = fee + materials;
+    if (expected !== undefined && Number(expected) !== most) throw this.error("NEONMARKET.Error.PriceChanged");
     if (most > 0) {
       if (!CPR.hasWealth(customer)) throw this.error("NEONMARKET.Error.NoWealth", { name: customer.name });
       CPR.requireFunds(customer, most);
     }
 
     await (job.approve ?? ((u) => this.approve(u, venue, customer, job, most)))(user);
+    ShopSocket.requireWaiting();
     // The wallet can have changed while the GM was deciding.
     if (most > 0) CPR.requireFunds(customer, most);
 

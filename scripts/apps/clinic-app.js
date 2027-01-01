@@ -2,7 +2,7 @@ import { MODULE_ID, TEMPLATE_PATH } from "../constants.js";
 import { CPR } from "../cpr-adapter.js";
 import { ShopSocket } from "../socket.js";
 import { formatEb } from "../shop-data.js";
-import { venueLinks, openVenue, closeOtherVenues } from "../venues.js";
+import { venueLinks, openVenue, closeOtherVenues, turnedAway } from "../venues.js";
 import { getClinic, normalizeClinic, THERAPIES } from "../clinic/clinic-data.js";
 import { ClinicOps } from "../clinic/clinic-ops.js";
 import {
@@ -76,7 +76,7 @@ export class ClinicApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /* ---------------------------------------- */
 
   static open(actor, options = {}) {
-    if (!actor) return null;
+    if (!actor || (!options.preview && turnedAway(actor, "clinic"))) return null;
     closeOtherVenues(this.instances.get(actor.uuid));
     let app = this.instances.get(actor.uuid);
     if (app) {
@@ -93,7 +93,10 @@ export class ClinicApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Re-render any open clinic affected by a change to this actor (clinic or patient). */
   static refreshFor(actor) {
     for (const app of this.instances.values()) {
-      if (app.clinicActor.uuid === actor.uuid || app.clinicState.patientUuid === actor.uuid) app.render();
+      if (app.clinicActor.id === actor.id) {
+        if (!app.preview && turnedAway(app.clinicActor, "clinic")) app.close();
+        else app.render();
+      } else if (app.clinicState.patientUuid === actor.uuid) app.render();
     }
   }
 
@@ -116,6 +119,8 @@ export class ClinicApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _prepareContext() {
     const clinic = this.clinic;
+    const { uuid, choices } = CPR.pickBuyer(this.clinicState.patientUuid);
+    this.clinicState.patientUuid = uuid;
     const patient = this.patient;
     const s = this.clinicState;
     const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -160,7 +165,7 @@ export class ClinicApp extends HandlebarsApplicationMixin(ApplicationV2) {
         humanity: `${hum.value}/${hum.max}`,
         wealth: CPR.hasWealth(patient) ? formatEb(wealth) : null
       },
-      patients: CPR.buyerCandidates().map((a) => ({ uuid: a.uuid, name: a.name, selected: a.uuid === s.patientUuid }))
+      patients: choices.map((a) => ({ uuid: a.uuid, name: a.name, selected: a.uuid === s.patientUuid }))
     };
   }
 
@@ -461,7 +466,8 @@ export class ClinicApp extends HandlebarsApplicationMixin(ApplicationV2) {
         kind: row.kind,
         patientUuid: patient.uuid,
         clinicUuid: this.clinicActor.uuid,
-        params: { injuryId: row.injuryId, itemId: row.itemId, targetId: s.targetId, therapy: row.therapy, days: s.days, cyber: s.cyber, stay: s.stay }
+        params: { injuryId: row.injuryId, itemId: row.itemId, targetId: s.targetId, therapy: row.therapy, days: s.days, cyber: s.cyber, stay: s.stay },
+        expected: row.fee
       }, { timeout: 180_000 });
       s.speech = game.i18n.localize(result.success ? "NEONMARKET.Clinic.Speech.Success" : "NEONMARKET.Clinic.Speech.Failure");
       s.focus = null;

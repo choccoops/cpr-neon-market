@@ -14,6 +14,7 @@ import { TechApp } from "./apps/tech-app.js";
 import { TechConfigApp } from "./apps/tech-config.js";
 import { TechOps } from "./tech/tech-ops.js";
 import { TECH_FLAG, getTech, saveTech, isTech } from "./tech/tech-data.js";
+import { refreshVenues } from "./venues.js";
 import { getShop, saveShop, isShop } from "./shop-data.js";
 import { CLINIC_FLAG, getClinic, saveClinic, isClinic } from "./clinic/clinic-data.js";
 
@@ -25,13 +26,15 @@ function registerSettings() {
     hint: "NEONMARKET.Settings.SellRate.Hint",
     type: Number,
     range: { min: 0, max: 1, step: 0.05 },
-    default: 0.5
+    default: 0.5,
+    onChange: refreshVenues
   });
   s("playersCanSell", {
     name: "NEONMARKET.Settings.PlayersCanSell.Name",
     hint: "NEONMARKET.Settings.PlayersCanSell.Hint",
     type: Boolean,
-    default: true
+    default: true,
+    onChange: refreshVenues
   });
   s("requireApproval", {
     name: "NEONMARKET.Settings.RequireApproval.Name",
@@ -61,7 +64,8 @@ function registerSettings() {
     name: "NEONMARKET.Settings.ShowTiers.Name",
     hint: "NEONMARKET.Settings.ShowTiers.Hint",
     type: Boolean,
-    default: true
+    default: true,
+    onChange: refreshVenues
   });
   s("systemCart", {
     name: "NEONMARKET.Settings.SystemCart.Name",
@@ -177,6 +181,14 @@ Hooks.on("updateActor", (actor, changes) => {
   // Tech shops show the customer's gear and vehicles: any change to them can matter.
   if (foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.${TECH_FLAG}`) || walletChanged
     || foundry.utils.hasProperty(changes, "system.derivedStats") || foundry.utils.hasProperty(changes, "flags")) TechApp.refreshFor(actor);
+});
+
+// Who somebody can trade for changed: their character, or an actor's ownership.
+Hooks.on("updateUser", (user) => {
+  if (user.isSelf) refreshVenues();
+});
+Hooks.on("updateActor", (_actor, changes) => {
+  if (changes.ownership) refreshVenues();
 });
 
 for (const hook of ["createItem", "updateItem", "deleteItem"]) {

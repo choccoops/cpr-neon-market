@@ -3,6 +3,7 @@ import { Compat } from "./compat.js";
 import { CPR } from "./cpr-adapter.js";
 import { getTree } from "./item-migrate.js";
 import { ShopSocket } from "./socket.js";
+import { requireAccess } from "./venues.js";
 import {
   getShop, getRawShop, saveShop, buyPrice, findEntry, entryName, sellPrice, buysItem, shopFunds, formatEb, newId
 } from "./shop-data.js";
@@ -33,7 +34,7 @@ export class Transactions {
   /*  Buy                                     */
   /* ---------------------------------------- */
 
-  static async buy({ buyerUuid, shopUuid, cart }, user) {
+  static async buy({ buyerUuid, shopUuid, cart, expected }, user) {
     const { buyer, shopActor } = await this.#resolve(buyerUuid, shopUuid, user);
     const original = getShop(shopActor);
     if (!original.enabled && !user.isGM) throw new Error(game.i18n.localize("NEONMARKET.Error.ShopClosed"));
@@ -46,6 +47,7 @@ export class Transactions {
     for (const row of cart) {
       const qty = Math.min(LIMITS.maxQty, Math.max(1, Math.floor(Number(row.qty) || 1)));
       if (row.source === "buyback") {
+        if (!working.trade.buyback) throw new Error(game.i18n.localize("NEONMARKET.Error.ItemGone"));
         const idx = working.buyback.findIndex((b) => b.id === row.entryId);
         if (idx < 0) throw new Error(game.i18n.localize("NEONMARKET.Error.ItemGone"));
         const [entry] = working.buyback.splice(idx, 1);
@@ -70,6 +72,7 @@ export class Transactions {
       total += unit * qty;
     }
 
+    this.#requirePrice(total, expected);
     CPR.requireFunds(buyer, total);
     const before = this.#stamp(shopActor);
     await this.#approve(user, "buy", { buyer, shop: original, lines, total });
@@ -111,7 +114,7 @@ export class Transactions {
    * @param {object} payload
    * @param {Array<{itemId: string, qty: number}>} payload.items - qty is in units (rounds, pieces); ignored for non-stackables
    */
-  static async sell({ sellerUuid, shopUuid, items }, user) {
+  static async sell({ sellerUuid, shopUuid, items, expected }, user) {
     const { buyer: seller, shopActor } = await this.#resolve(sellerUuid, shopUuid, user);
     const original = getShop(shopActor);
     if (!original.enabled && !user.isGM) throw new Error(game.i18n.localize("NEONMARKET.Error.ShopClosed"));
@@ -145,6 +148,7 @@ export class Transactions {
       total += price;
     }
 
+    this.#requirePrice(total, expected);
     const funds = shopFunds(working, shopActor);
     if (funds !== null && funds < total) {
       throw new Error(game.i18n.format("NEONMARKET.Error.ShopBroke", { funds: formatEb(funds) }));
@@ -224,7 +228,13 @@ export class Transactions {
     }
     if (!CPR.hasWealth(buyer)) throw new Error(game.i18n.format("NEONMARKET.Error.NoWealth", { name: buyer.name }));
     if (buyer.uuid === shopActor.uuid) throw new Error(game.i18n.localize("NEONMARKET.Error.SelfTrade"));
+    requireAccess(shopActor, user);
     return { buyer, shopActor };
+  }
+
+  /** The total is always worked out here. One that isn't what the player agreed to is refused, not charged. */
+  static #requirePrice(total, expected) {
+    if (expected !== undefined && Number(expected) !== total) throw new Error(game.i18n.localize("NEONMARKET.Error.PriceChanged"));
   }
 
   static #stamp(shopActor) {
@@ -268,8 +278,7 @@ export class Transactions {
       return this.#create(actor, [data]);
     }
 
-    const copies = Math.min(LIMITS.maxCopies, Math.max(1, line.qty));
-    return this.#create(actor, Array.from({ length: copies }, () => deepClone(data)));
+    return this.#create(actor, Array.from({ length: Math.max(1, line.qty) }, () => deepClone(data)));
   }
 
   static async #create(actor, dataList) {
@@ -331,6 +340,7 @@ export class Transactions {
       rejectClose: false
     });
     if (!ok) throw new Error(game.i18n.localize("NEONMARKET.Error.Denied"));
+    ShopSocket.requireWaiting();
   }
 
   static async #receipt({ kind, user, actor, shop, lines, total }) {

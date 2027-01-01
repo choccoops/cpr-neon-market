@@ -8,10 +8,49 @@ import { isTech } from "./tech/tech-data.js";
  * Windows reach each other through the module API, so no app imports another.
  */
 export const VENUES = {
-  clinic: { icon: "fa-solid fa-user-doctor", label: "NEONMARKET.Venue.clinic", is: isClinic, open: "openClinic", configure: "configureClinic", app: "ClinicApp" },
-  tech: { icon: "fa-solid fa-screwdriver-wrench", label: "NEONMARKET.Venue.tech", is: isTech, open: "openTech", configure: "configureTech", app: "TechApp" },
-  shop: { icon: "fa-solid fa-store", label: "NEONMARKET.Venue.shop", is: isShop, open: "open", configure: "configure", app: "ShopApp" }
+  clinic: { icon: "fa-solid fa-user-doctor", label: "NEONMARKET.Venue.clinic", is: isClinic, open: "openClinic", configure: "configureClinic", app: "ClinicApp", closed: "NEONMARKET.Clinic.Error.Closed" },
+  tech: { icon: "fa-solid fa-screwdriver-wrench", label: "NEONMARKET.Venue.tech", is: isTech, open: "openTech", configure: "configureTech", app: "TechApp", closed: "NEONMARKET.Tech.Error.Closed" },
+  shop: { icon: "fa-solid fa-store", label: "NEONMARKET.Venue.shop", is: isShop, open: "open", configure: "configure", app: "ShopApp", closed: "NEONMARKET.Error.ShopClosed" }
 };
+
+/** Shops a GM opened on players' screens this session: actor uuid to the user ids it was for, or null for everyone. */
+const shown = new Map();
+
+export function rememberShown(uuid, userIds) {
+  const ids = Array.isArray(userIds) && userIds.length ? userIds : null;
+  shown.set(uuid, ids && shown.get(uuid) !== null ? [...(shown.get(uuid) ?? []), ...ids] : null);
+}
+
+export function forgetShown(uuid) {
+  shown.delete(uuid);
+}
+
+const wasShown = (uuid, user) => shown.has(uuid) && (shown.get(uuid)?.includes(user.id) ?? true);
+
+/**
+ * GM side: a player can't trade with a venue whose every token on their scene is hidden, unless a GM
+ * opened it for them or gave them Limited permission. One with no token there (opened by a macro or a
+ * tile) is fine.
+ */
+export function requireAccess(actor, user) {
+  if (user.isGM || wasShown(actor.uuid, user) || actor.testUserPermission(user, "LIMITED")) return;
+  const tokens = actor.isToken ? [actor.token] : actor.getDependentTokens?.({ linked: true }) ?? [];
+  const here = tokens.filter((t) => t.parent?.id === user.viewedScene);
+  if (here.length && here.every((t) => t.hidden)) throw new Error(game.i18n.localize("NEONMARKET.Error.NotHere"));
+}
+
+/** Players don't get into a closed venue. Tells them, and returns whether this is one. */
+export function turnedAway(actor, key) {
+  if (game.user.isGM || VENUES[key].is(actor)) return false;
+  ui.notifications.info(game.i18n.localize(VENUES[key].closed));
+  return true;
+}
+
+/** Redraw every open venue: a world setting, the user's character or somebody's ownership changed. */
+export function refreshVenues() {
+  const apps = game.modules.get(MODULE_ID).api?.apps ?? {};
+  for (const v of Object.values(VENUES)) for (const app of apps[v.app]?.instances?.values() ?? []) app.render();
+}
 
 /** The other venues this actor runs, for header buttons. */
 export function venueLinks(actor, except) {
