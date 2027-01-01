@@ -129,6 +129,7 @@
     },
     "Approval": {
       "Title": "Approve trade",
+      "TooLate": "{user} had stopped waiting, so nothing was traded. They can ask again.",
       "Buy": "{user} wants {actor} to buy from {shop} for {total}.",
       "Sell": "{user} wants {actor} to sell to {shop} for {total}."
     },

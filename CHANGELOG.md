@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.3
+
+Found running the player checks live with two clients.
+
+- **The GM is told when an approval came too late.** Approving a trade after the player's wait had run out did nothing, and said nothing on the GM's screen.
+- **Clinic and Tech rows show their second line** when another module has a Handlebars helper called `sub` (Night City Messenger does); they showed "NaN".
+
 ## 1.8.2
 
 Checked from a player's seat: what happens when the one at the keyboard isn't the GM. Checked with unit tests; untested at a live table.
