@@ -2,6 +2,7 @@ import { MODULE_ID } from "../constants.js";
 import { Compat } from "../compat.js";
 import { CPR } from "../cpr-adapter.js";
 import { ShopSocket } from "../socket.js";
+import { requireAccess } from "../venues.js";
 import { ServiceRunner } from "../services/service-runner.js";
 import { getTech, saveTech, CATEGORIES, HEAT, HEATS, TUP_FITS, normalizeTup } from "./tech-data.js";
 import {
@@ -34,7 +35,7 @@ export class TechOps {
     ShopSocket.register("tech", (payload, user) => this.run(payload, user));
   }
 
-  static async run({ kind, customerUuid, shopUuid, params = {} }, user) {
+  static async run({ kind, customerUuid, shopUuid, params = {}, expected }, user) {
     const customer = await fromUuid(customerUuid);
     const shopActor = await fromUuid(shopUuid);
     if (!(customer instanceof Actor) || !(shopActor instanceof Actor)) throw ServiceRunner.error("NEONMARKET.Error.BadActor");
@@ -42,6 +43,7 @@ export class TechOps {
 
     const tech = getTech(shopActor);
     if (!tech.enabled && !user.isGM) throw ServiceRunner.error("NEONMARKET.Tech.Error.Closed");
+    requireAccess(shopActor, user);
     const service = { repair: "repair", vehicle: "repair", upgrade: "upgrade", tupInstall: "tups", tupKit: "tups", fabricate: "fabricate", invent: "invent" }[kind];
     if (!service || !tech.services[service]) throw ServiceRunner.error("NEONMARKET.Tech.Error.NoService");
 
@@ -62,7 +64,9 @@ export class TechOps {
         feesToActor: tech.options.feesToActor,
         labels: { customer: "NEONMARKET.Tech.Card.Customer", staff: "NEONMARKET.Tech.Card.Tech" }
       },
-      job
+      job,
+      // The GM sets an invention's price, so there is none to agree to beforehand.
+      expected: kind === "invent" ? undefined : expected
     });
   }
 
@@ -110,7 +114,7 @@ export class TechOps {
         const needs = item && repairNeeds(item, { nah: !!nahApi() });
         if (!needs) throw ServiceRunner.error("NEONMARKET.Tech.Error.NothingToRepair");
         if (needs.beyondRepair) throw ServiceRunner.error("NEONMARKET.Tech.Error.BeyondRepair", { item: item.name });
-        const plan = repairPlan(tech, item, { vehicleDamage: params.vehicleDamage });
+        const plan = repairPlan(tech, item, { vehicleDamage: needs.condition === "destroyed" ? "destroyed" : params.vehicleDamage === "minor" ? "minor" : "major" });
         if (!plan) throw ServiceRunner.error("NEONMARKET.Tech.Error.NoSkill");
         return {
           title: `${L("NEONMARKET.Tech.Service.repair")}: ${item.name}`,

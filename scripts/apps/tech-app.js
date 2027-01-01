@@ -3,7 +3,7 @@ import { CPR } from "../cpr-adapter.js";
 import { ShopSocket } from "../socket.js";
 import { formatEb } from "../shop-data.js";
 import { VehicleSource } from "../vehicle-source.js";
-import { venueLinks, openVenue, closeOtherVenues } from "../venues.js";
+import { venueLinks, openVenue, closeOtherVenues, turnedAway } from "../venues.js";
 import { getTech, normalizeTech, VEHICLE_DAMAGE } from "../tech/tech-data.js";
 import { nahApi, vehicleSheetActive, timeText } from "../tech/tech-ops.js";
 import {
@@ -75,7 +75,7 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   static open(actor, options = {}) {
-    if (!actor) return null;
+    if (!actor || (!options.preview && turnedAway(actor, "tech"))) return null;
     closeOtherVenues(this.instances.get(actor.uuid));
     let app = this.instances.get(actor.uuid);
     if (app) {
@@ -92,7 +92,10 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Re-render any open tech shop affected by a change to this actor (the shop, the customer or their vehicle). */
   static refreshFor(actor) {
     for (const app of this.instances.values()) {
-      if (app.shopActor.uuid === actor.uuid || app.techState.customerUuid === actor.uuid || isVehicleActor(actor)) app.render();
+      if (app.shopActor.id === actor.id) {
+        if (!app.preview && turnedAway(app.shopActor, "tech")) app.close();
+        else app.render();
+      } else if (app.techState.customerUuid === actor.uuid || isVehicleActor(actor)) app.render();
     }
   }
 
@@ -126,6 +129,8 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _prepareContext() {
     const tech = this.tech;
+    const { uuid, choices } = CPR.pickBuyer(this.techState.customerUuid);
+    this.techState.customerUuid = uuid;
     const customer = this.customer;
     const s = this.techState;
 
@@ -157,7 +162,7 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
       focus: row && this.#detail(tech, customer, row, wealth),
       speech: s.speech ?? id.greeting,
       customer: customer && { name: customer.name, img: customer.img, wealth: CPR.hasWealth(customer) ? formatEb(wealth) : null },
-      customers: CPR.buyerCandidates().map((a) => ({ uuid: a.uuid, name: a.name, selected: a.uuid === s.customerUuid }))
+      customers: choices.map((a) => ({ uuid: a.uuid, name: a.name, selected: a.uuid === s.customerUuid }))
     };
   }
 
@@ -534,7 +539,7 @@ export class TechApp extends HandlebarsApplicationMixin(ApplicationV2) {
     s.busy = true;
     this.render();
     try {
-      const result = await ShopSocket.request("tech", { kind, customerUuid: customer.uuid, shopUuid: this.shopActor.uuid, params }, { timeout: 300_000 });
+      const result = await ShopSocket.request("tech", { kind, customerUuid: customer.uuid, shopUuid: this.shopActor.uuid, params, expected: row.total }, { timeout: 300_000 });
       s.speech = L(result.success ? "NEONMARKET.Tech.Speech.Success" : "NEONMARKET.Tech.Speech.Failure");
       if (result.success && kind === "invent") s.invention = { name: "", kind: "gear", description: "" };
       s.focus = kind === "invent" ? "invent" : null;

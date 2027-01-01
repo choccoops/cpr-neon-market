@@ -3,7 +3,7 @@ import { Compat } from "../compat.js";
 import { CPR } from "../cpr-adapter.js";
 import { ShopAudio } from "../audio.js";
 import { ShopSocket } from "../socket.js";
-import { venueLinks, openVenue, closeOtherVenues } from "../venues.js";
+import { venueLinks, openVenue, closeOtherVenues, turnedAway } from "../venues.js";
 import {
   getShop, normalizeShop, buyPrice, basePrice, entryName, sellPrice, buysItem, shopFunds, tierFor, label, formatEb
 } from "../shop-data.js";
@@ -69,9 +69,12 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /*  Opening                                 */
   /* ---------------------------------------- */
 
-  /** options.listing ({ categoryId, entryId }) opens the shop with that listing picked. */
-  static open(actor, { listing = null, ...options } = {}) {
-    if (!actor) return null;
+  /**
+   * options.listing ({ categoryId, entryId }) opens the shop with that listing picked.
+   * options.shown: a GM opened it on this screen, so it opens even when closed.
+   */
+  static open(actor, { listing = null, shown = false, ...options } = {}) {
+    if (!actor || (!shown && !options.preview && turnedAway(actor, "shop"))) return null;
     closeOtherVenues(this.instances.get(actor.uuid));
     let app = this.instances.get(actor.uuid);
     if (app) {
@@ -81,6 +84,7 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       app = new this(actor, options);
       this.instances.set(actor.uuid, app);
     }
+    app.shown = shown;
     if (listing) {
       Object.assign(app.shopState, {
         mode: "buy", category: "all", search: "", qty: 1, focus: { key: `catalog:${listing.categoryId}:${listing.entryId}` }
@@ -93,7 +97,11 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Re-render any open shop affected by a change to this actor (shop or buyer). */
   static refreshFor(actor) {
     for (const app of this.instances.values()) {
-      if (app.shopActor.uuid === actor.uuid || app.shopState.buyerUuid === actor.uuid) app.render();
+      // A token's own copy of an actor has its id: changes to the sidebar actor reach it too.
+      if (app.shopActor.id === actor.id) {
+        if (!app.preview && !app.shown && turnedAway(app.shopActor, "shop")) app.close();
+        else app.render();
+      } else if (app.shopState.buyerUuid === actor.uuid) app.render();
     }
   }
 
@@ -116,6 +124,8 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _prepareContext(options) {
     const shop = this.shop;
+    const { uuid, choices } = CPR.pickBuyer(this.shopState.buyerUuid);
+    this.shopState.buyerUuid = uuid;
     const buyer = this.buyer;
     const wealth = buyer ? CPR.getWealth(buyer) : 0;
     const L = (k) => label(shop, k);
@@ -158,7 +168,7 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isGM: game.user.isGM,
       venueLinks: this.preview ? [] : venueLinks(this.shopActor, "shop"),
       preview: this.preview,
-      closedBanner: !shop.enabled && game.user.isGM && !this.preview,
+      closedBanner: !shop.enabled && !this.preview,
       labels: {
         buy: L("buy"), sell: L("sell"), buyback: L("buyback"), cart: L("cart"), checkout: L("checkout"),
         total: L("total"), balance: L("balance"), outOfStock: L("outOfStock"), all: L("all")
@@ -176,7 +186,7 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       search: s.search,
       speech,
       buyer: buyer ? { name: buyer.name, img: buyer.img, wealth: formatEb(wealth) } : null,
-      buyers: CPR.buyerCandidates().map((a) => ({ uuid: a.uuid, name: a.name, selected: a.uuid === s.buyerUuid })),
+      buyers: choices.map((a) => ({ uuid: a.uuid, name: a.name, selected: a.uuid === s.buyerUuid })),
       funds: shopFunds(shop, this.shopActor) === null ? null : formatEb(shopFunds(shop, this.shopActor)),
       showTiers: game.settings.get(MODULE_ID, "showPriceTiers")
     };
@@ -584,7 +594,8 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await this.#trade("buy", {
       buyerUuid: buyer.uuid,
       shopUuid: this.shopActor.uuid,
-      cart: this.shopState.cart.map((r) => ({ ...r }))
+      cart: this.shopState.cart.map((r) => ({ ...r })),
+      expected: cart.totalValue
     }, () => {
       this.shopState.cart = [];
       this.shopState.focus = null;
@@ -620,7 +631,8 @@ export class ShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await this.#trade("sell", {
       sellerUuid: buyer.uuid,
       shopUuid: this.shopActor.uuid,
-      items: [{ itemId, qty }]
+      items: [{ itemId, qty }],
+      expected: payout
     }, () => {
       this.shopState.focus = null;
       this.say("sell");

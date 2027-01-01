@@ -60,8 +60,9 @@ export const UNSELLABLE_TYPES = new Set(["skill", "role", "criticalInjury", "net
 /** Hard caps that keep a single request from doing something silly. */
 export const LIMITS = {
   maxQty: 99,
-  maxCopies: 20,
   maxBuyback: 40,
   requestTimeoutMs: 30_000,
+  /** How much longer the asker waits than the GM's client may take to start, so the two never disagree. */
+  answerGraceMs: 5_000,
   approvalTimeoutMs: 180_000
 };

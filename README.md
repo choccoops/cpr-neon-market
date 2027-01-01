@@ -83,7 +83,12 @@ which checks prices and stock itself (it never trusts the player's numbers), the
 
 If any step fails, the earlier steps are undone, so a trade never half-happens. Requests are
 processed one at a time, so two players can't both buy the last item.
-**A GM must be logged in for players to trade.**
+**A GM must be logged in for players to trade.** If the GM leaves halfway, the player is told at once.
+
+Players can't open a closed venue, and can't trade with one whose every token on their scene is hidden,
+unless you presented the shop to them or they have at least *Limited* permission on its actor. A venue
+without a token on the scene still works from a tile or macro. If a price changed since the player's
+window was drawn, the trade is refused and nothing is charged.
 
 RED's own cart and character sheets write money from the player's client instead. If one of those
 lands while a shop is charging the same character, the shop's change is redone on top of it.
