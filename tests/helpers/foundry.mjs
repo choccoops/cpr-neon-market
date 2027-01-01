@@ -34,7 +34,16 @@ export const chat = [];
 export const settings = { requireApproval: false, receiptMode: "private" };
 /** World settings somebody saved, as setting documents: { key }. */
 export const storedSettings = [];
+/** What the GM does in the next DialogV2s: `{ press: action, form: { field: value } }`, or null to close one. */
 export const dialogAnswers = [];
+/** As in Foundry, a button whose callback returns null or undefined answers with its action. */
+async function pressButton({ buttons }) {
+  const answer = dialogAnswers.shift();
+  if (!answer) return null;
+  const button = buttons.find((b) => b.action === answer.press);
+  const elements = Object.fromEntries(Object.entries(answer.form ?? {}).map(([name, value]) => [name, { value }]));
+  return (await button.callback?.({}, { form: { elements } })) ?? button.action;
+}
 
 /** Order of keys doesn't matter, as in Foundry's own objectsEqual. */
 function objectsEqual(a, b) {
@@ -68,7 +77,7 @@ globalThis.foundry = {
       ContextMenu: { implementation: MockContextMenu },
       TextEditor: { implementation: { getDragEventData: (ev) => JSON.parse(ev.dataTransfer.getData("text/plain") || "{}") } }
     },
-    api: { ApplicationV2: MockApplication, HandlebarsApplicationMixin: (Base) => Base, DialogV2: { confirm: async () => true, wait: async () => dialogAnswers.shift() ?? null } },
+    api: { ApplicationV2: MockApplication, HandlebarsApplicationMixin: (Base) => Base, DialogV2: { confirm: async () => true, wait: pressButton } },
     handlebars: { renderTemplate: async (path, data) => JSON.stringify(data) }
   }
 };
@@ -80,7 +89,7 @@ globalThis.Hooks = {
   callAll(name, ...args) { for (const h of [...hooks.values()]) if (h.name === name) h.fn(...args); },
   count: (name) => [...hooks.values()].filter((h) => h.name === name).length
 };
-globalThis.Handlebars = { escapeExpression: (s) => String(s) };
+globalThis.Handlebars = { escapeExpression: (s) => String(s).replace(/[&<>"'`=]/g, (c) => `&#x${c.charCodeAt(0).toString(16)};`) };
 globalThis.ChatMessage = { create: async (d) => chat.push(d), getSpeaker: () => ({}) };
 globalThis.Roll = class {
   constructor(f) { this.formula = f; }

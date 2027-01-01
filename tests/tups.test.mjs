@@ -114,12 +114,14 @@ const run = (kind, customer, shop, params = {}, user = player) =>
 }
 {
   const { shop, customer } = setup();
-  dialogAnswers.push({ heat: "hot", fits: "ranged" });
+  dialogAnswers.push({ press: "ok", form: { heat: "hot", fits: "ranged" } });
   dice.push(9);
   const r = await run("invent", customer, shop, { name: "Smart Choke", inventionKind: "upgrade", description: "A shotgun choke that tightens on the target." });
   const tup = shop.flags[MODULE].tech.tups.at(-1);
   eq("invented upgrade goes on sale, exclusive to the customer", [r.success, tup.name, tup.heat, tup.fits, tup.source, tup.onlyFor], [true, "Smart Choke", "hot", "ranged", "invented", "Actor.pc"]);
   eq("Very Expensive invention labor", customer.system.wealth.value, 4600);
+  dialogAnswers.push({ press: "no" });
+  await throws("GM turns an upgrade down", () => run("invent", customer, shop, { name: "Choke 2", inventionKind: "upgrade", description: "x" }), "Denied");
 }
 
 done("tups");

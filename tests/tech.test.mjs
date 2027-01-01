@@ -160,7 +160,7 @@ for (const shape of SHAPES) {
 }
 {
   const { shop, customer } = setup();
-  dialogAnswers.push("expensive");
+  dialogAnswers.push({ press: "ok", form: { category: "expensive" } });
   dice.push(9);
   const r = await run("invent", customer, shop, { name: "Smart Knuckles", inventionKind: "weapon", description: "Brass knuckles that ping your Agent." });
   const bp = shop.flags[MODULE].tech.blueprints.at(-1);
@@ -168,6 +168,8 @@ for (const shape of SHAPES) {
   eq("invention labor", customer.system.wealth.value, 4800);
   dialogAnswers.push(null);
   await throws("GM turns an idea down", () => run("invent", customer, shop, { name: "Perpetual motion", description: "x" }), "Denied");
+  dialogAnswers.push({ press: "no" });
+  await throws("so does the Not possible button", () => run("invent", customer, shop, { name: "Perpetual motion", description: "x" }), "Denied");
 }
 {
   const { shop, customer } = setup({ enabled: false });

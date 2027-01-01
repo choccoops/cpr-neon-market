@@ -7,7 +7,7 @@ with eurobucks that land in the CPR wealth ledger.
 | Requirement | Version |
 | --- | --- |
 | Foundry VTT | V13 |
-| Cyberpunk RED - CORE | 0.93 (verified against 0.93.2 source) |
+| Cyberpunk RED - CORE | 0.93 (verified against 0.93.3 source) |
 
 On Foundry V12 with Cyberpunk RED 0.92, stay on Neon Market 1.5.0.
 
@@ -292,7 +292,7 @@ players altogether, untick compendia in RED's own *Document Browser Compendia* s
 
 ## Cyberpunk RED data this module relies on
 
-Verified against the v0.93.2 source. All paths are checked before use, so a system update that
+Verified against the v0.93.3 source. All paths are checked before use, so a system update that
 renames one degrades to "no data" rather than breaking a trade. After a system update, check these first.
 
 | Data | Where | Notes |

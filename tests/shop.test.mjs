@@ -13,7 +13,7 @@ let n = 0;
 const worldItems = new Map();
 
 /**
- * An actor that creates and deletes items the way CPRActor does in RED 0.93.2: installed items are
+ * An actor that creates and deletes items the way CPRActor does in RED 0.93.3: installed items are
  * rebuilt from the namespaced flag, and without it the lookup among world items throws after the
  * parent exists (cpr-actor.js createEmbeddedDocuments, cpr-container.js createInstalledItemsOnActor).
  */

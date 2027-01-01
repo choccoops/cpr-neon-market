@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.1
+
+Checked against Foundry 13.351's and Cyberpunk RED 0.93.3's own code. Still untested at a live table.
+
+- **Trades run as whoever really sent them.** The GM's client took the sender's name from the message itself, so a player who knew how could trade or book services as somebody else, or as the GM. It now uses the id Foundry's server adds, only believes a GM's answers, and only a GM can open or close a shop on other screens.
+- **Names in the approval window are plain text.** A character or shop name with HTML in it was drawn as HTML on the GM's screen.
+
 ## 1.8.0
 
 Tech shops work on vehicles made with **Neon Vehicles**, our vehicle sheet for Foundry v13. Checked with unit tests; untested at a live table.
