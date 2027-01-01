@@ -340,7 +340,13 @@ export class Transactions {
       rejectClose: false
     });
     if (!ok) throw new Error(game.i18n.localize("NEONMARKET.Error.Denied"));
-    ShopSocket.requireWaiting();
+    try {
+      ShopSocket.requireWaiting();
+    } catch (err) {
+      // The GM said yes after the player's wait ran out: nothing moves, and the GM should know why.
+      ui.notifications.warn(game.i18n.format("NEONMARKET.Approval.TooLate", { user: user.name }));
+      throw err;
+    }
   }
 
   static async #receipt({ kind, user, actor, shop, lines, total }) {
