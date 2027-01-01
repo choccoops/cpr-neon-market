@@ -11,7 +11,7 @@ const CLOTHES_FLAGS = {
 
 /**
  * Everything that knows about the Cyberpunk RED - CORE data model lives here.
- * Verified against the CPR v0.93.2 source (datamodels, cpr-actor.js, cpr-container-sheet.js).
+ * Verified against the CPR v0.93.3 source (datamodels, cpr-actor.js, cpr-container-sheet.js).
  * Each accessor checks that the path exists before using it, so a future
  * system release that renames a field degrades to "no data" instead of
  * throwing in the middle of a trade.

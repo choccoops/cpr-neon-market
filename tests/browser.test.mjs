@@ -1,5 +1,5 @@
 /**
- * Neon Market next to Cyberpunk RED 0.93.2's item browser. FakeBrowser mirrors what the module uses
+ * Neon Market next to Cyberpunk RED 0.93.3's item browser. FakeBrowser mirrors what the module uses
  * of CPRDocumentBrowser: the mode field, the row markup (cpr-browser-entry.hbs), the drag payload
  * (#onDragStart) and the action names. FakeBrowser is no proof that the real one behaves the same.
  */

@@ -8,6 +8,9 @@ import { Compat } from "./compat.js";
  * sent to the active GM, who runs it (see transactions.js) and replies.
  * Handlers run through a single queue on the GM client so two players buying
  * the last item at the same moment cannot both succeed.
+ *
+ * Who sent a message is the user id Foundry's server adds as the listener's second argument.
+ * Nothing a message says about its sender is believed.
  */
 export class ShopSocket {
   static #pending = new Map();
@@ -16,7 +19,7 @@ export class ShopSocket {
   static #queue = Promise.resolve();
 
   static init() {
-    game.socket.on(SOCKET_NAME, (msg) => this.#onMessage(msg));
+    game.socket.on(SOCKET_NAME, (msg, senderId) => this.#onMessage(msg, senderId));
   }
 
   /** Register a GM-side operation handler: async (payload, user) => result. */
@@ -24,13 +27,13 @@ export class ShopSocket {
     this.#handlers.set(op, handler);
   }
 
-  /** Register a broadcast event handler run on every receiving client. */
+  /** Register a handler for a GM's broadcast, run on every receiving client. */
   static on(event, handler) {
     this.#events.set(event, handler);
   }
 
   static emit(event, payload) {
-    game.socket.emit(SOCKET_NAME, { kind: "event", event, payload, senderId: game.user.id });
+    game.socket.emit(SOCKET_NAME, { kind: "event", event, payload });
   }
 
   /**
@@ -55,7 +58,6 @@ export class ShopSocket {
         requestId,
         op,
         payload,
-        senderId: game.user.id,
         gmId: gm.id
       });
     });
@@ -69,27 +71,27 @@ export class ShopSocket {
     return job;
   }
 
-  static async #onMessage(msg) {
+  static async #onMessage(msg, senderId) {
     if (!msg || typeof msg !== "object") return;
+    const user = game.users.get(senderId);
+    if (!user) return;
 
     if (msg.kind === "request") {
       if (msg.gmId !== game.user.id) return;
-      const user = game.users.get(msg.senderId);
       let reply;
       try {
-        if (!user) throw new Error("Unknown user");
         const result = await this.#run(msg.op, msg.payload, user);
         reply = { ok: true, result };
       } catch (err) {
-        console.warn(`${MODULE_ID} | request "${msg.op}" from ${user?.name} failed:`, err);
+        console.warn(`${MODULE_ID} | request "${msg.op}" from ${user.name} failed:`, err);
         reply = { ok: false, error: err?.message ?? String(err), code: err?.code ?? null };
       }
-      game.socket.emit(SOCKET_NAME, { kind: "response", requestId: msg.requestId, targetId: msg.senderId, ...reply });
+      game.socket.emit(SOCKET_NAME, { kind: "response", requestId: msg.requestId, targetId: user.id, ...reply });
       return;
     }
 
     if (msg.kind === "response") {
-      if (msg.targetId !== game.user.id) return;
+      if (msg.targetId !== game.user.id || !user.isGM) return;
       const pending = this.#pending.get(msg.requestId);
       if (!pending) return;
       clearTimeout(pending.timer);
@@ -104,10 +106,11 @@ export class ShopSocket {
     }
 
     if (msg.kind === "event") {
+      if (!user.isGM) return;
       const handler = this.#events.get(msg.event);
       if (handler) {
         try {
-          await handler(msg.payload, game.users.get(msg.senderId));
+          await handler(msg.payload, user);
         } catch (err) {
           console.error(`${MODULE_ID} | event "${msg.event}" failed`, err);
         }

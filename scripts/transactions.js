@@ -321,12 +321,13 @@ export class Transactions {
 
   static async #approve(user, kind, { buyer, shop, lines, total }) {
     if (user.isGM || !game.settings.get(MODULE_ID, "requireApproval")) return;
-    const rows = lines.map((l) => `<li>${Handlebars.escapeExpression(l.name)} &times; ${l.qty} &mdash; ${formatEb(l.price)}</li>`).join("");
+    const esc = Handlebars.escapeExpression;
+    const rows = lines.map((l) => `<li>${esc(l.name)} &times; ${l.qty} &mdash; ${formatEb(l.price)}</li>`).join("");
     const key = kind === "buy" ? "NEONMARKET.Approval.Buy" : "NEONMARKET.Approval.Sell";
     const ok = await Compat.DialogV2.confirm({
       classes: ["neon-market-dialog"],
       window: { title: game.i18n.localize("NEONMARKET.Approval.Title") },
-      content: `<p>${game.i18n.format(key, { user: user.name, actor: buyer.name, shop: shop.identity.name, total: formatEb(total) })}</p><ul>${rows}</ul>`,
+      content: `<p>${game.i18n.format(key, { user: esc(user.name), actor: esc(buyer.name), shop: esc(shop.identity.name), total: formatEb(total) })}</p><ul>${rows}</ul>`,
       rejectClose: false
     });
     if (!ok) throw new Error(game.i18n.localize("NEONMARKET.Error.Denied"));
