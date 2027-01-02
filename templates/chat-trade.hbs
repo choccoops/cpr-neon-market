@@ -1,0 +1,17 @@
+<div class="neon-market-receipt nm-trade-card">
+  <header>
+    <i class="fa-solid {{#if undone}}fa-rotate-left{{else}}fa-right-left{{/if}}"></i>
+    <div><strong>{{#if undone}}{{localize "NEONMARKET.Trade.Card.Undone"}}{{else}}{{localize "NEONMARKET.Trade.Card.Done"}}{{/if}}</strong><span>{{names}}</span></div>
+  </header>
+  {{#each sides as |side|}}
+  <h5>{{side.title}}</h5>
+  <ul>
+    {{#if side.eb}}<li><span>{{localize "NEONMARKET.Trade.Eurobucks"}}</span><span>{{side.eb}}</span></li>{{/if}}
+    {{#each side.items as |item|}}
+    <li><span>{{item.name}}{{#if item.inside}}<small>{{item.inside}}</small>{{/if}}</span><span>{{#if item.rounds}}{{item.rounds}}{{else}}&times;{{item.qty}}{{/if}}</span></li>
+    {{/each}}
+    {{#if side.empty}}<li><span>{{localize "NEONMARKET.Trade.Card.Nothing"}}</span><span></span></li>{{/if}}
+  </ul>
+  {{/each}}
+  {{#each notes as |note|}}<p class="nm-receipt-balance">{{note}}</p>{{/each}}
+</div>

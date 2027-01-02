@@ -1,0 +1,91 @@
+<div class="nm-trade-body">
+  <p class="nm-trade-status {{status.kind}}" role="status"><i class="fa-solid {{status.icon}}" aria-hidden="true"></i> {{status.text}}</p>
+  <div class="nm-trade-sides">
+    {{#each sides as |side|}}
+    <section class="nm-trade-side {{#if side.ready}}ready{{/if}}" {{#if side.editable}}data-drop-side="{{side.key}}"{{/if}}>
+      <header>
+        <img src="{{side.img}}" alt="">
+        <div><strong>{{side.title}}</strong><small>{{side.name}}</small></div>
+        <span class="nm-trade-tick">{{#if side.ready}}<i class="fa-solid fa-check" aria-hidden="true"></i> {{localize "NEONMARKET.Trade.Ready"}}{{/if}}</span>
+      </header>
+
+      {{#unless side.noMoney}}
+      <div class="nm-trade-money">
+        <i class="fa-solid fa-coins" aria-hidden="true"></i>
+        {{#if side.editable}}
+        <input type="number" inputmode="numeric" name="eb-{{side.key}}" data-eb="{{side.key}}" min="0" max="{{side.wealth}}" step="1" value="{{side.eb}}" aria-label="{{localize 'NEONMARKET.Trade.Eurobucks'}}">
+        <small>{{side.wealthLabel}}</small>
+        {{else}}
+        <strong>{{side.ebLabel}}</strong>
+        {{/if}}
+      </div>
+      {{else}}
+      {{#if side.editable}}<p class="nm-trade-note">{{side.noMoney}}</p>{{/if}}
+      {{/unless}}
+
+      <ul class="nm-trade-lines">
+        {{#each side.lines as |line|}}
+        <li>
+          <img src="{{line.img}}" alt="">
+          <div class="nm-trade-what">
+            <strong>{{line.name}}{{#unless side.editable}}{{#if line.stack}} &times;{{line.qty}}{{/if}}{{/unless}}</strong>
+            {{#if line.statText}}<small>{{line.statText}}</small>{{/if}}
+            {{#each line.details as |detail|}}<small class="detail">{{detail}}</small>{{/each}}
+          </div>
+          {{#if side.editable}}
+          <button type="button" class="nm-trade-x" data-action="removeItem" data-side="{{side.key}}" data-id="{{line.id}}" aria-label="{{localize 'NEONMARKET.Trade.Remove' item=line.name}}"><i class="fa-solid fa-xmark"></i></button>
+          {{#if line.splits}}
+          <div class="nm-trade-qty">
+            <button type="button" data-action="step" data-by="-1" data-side="{{side.key}}" data-id="{{line.id}}" aria-label="{{localize 'NEONMARKET.Trade.Less'}}" {{#if line.one}}disabled{{/if}}><i class="fa-solid fa-minus"></i></button>
+            <input type="number" inputmode="numeric" name="qty-{{line.id}}" data-qty="{{line.id}}" data-side="{{side.key}}" min="1" max="{{line.have}}" step="1" value="{{line.qty}}" aria-label="{{localize 'NEONMARKET.Trade.Amount'}}">
+            <button type="button" data-action="step" data-by="1" data-side="{{side.key}}" data-id="{{line.id}}" aria-label="{{localize 'NEONMARKET.Trade.More'}}" {{#if line.all}}disabled{{/if}}><i class="fa-solid fa-plus"></i></button>
+            <button type="button" class="all" data-action="allOf" data-side="{{side.key}}" data-id="{{line.id}}" {{#if line.all}}disabled{{/if}}>{{localize "NEONMARKET.Trade.All" n=line.have}}</button>
+          </div>
+          {{/if}}
+          {{/if}}
+        </li>
+        {{/each}}
+      </ul>
+      {{#if side.empty}}<p class="nm-trade-note">{{localize "NEONMARKET.Trade.NothingYet"}}</p>{{/if}}
+
+      {{#if side.editable}}
+      <button type="button" class="nm-trade-add" data-action="toggleAdd" data-side="{{side.key}}" aria-expanded="{{#if side.adding}}true{{else}}false{{/if}}">
+        <i class="fa-solid {{#if side.adding}}fa-chevron-up{{else}}fa-plus{{/if}}" aria-hidden="true"></i> {{#if side.adding}}{{localize "NEONMARKET.Trade.DoneAdding"}}{{else}}{{localize "NEONMARKET.Trade.Add"}}{{/if}}
+      </button>
+      {{#if side.adding}}
+      <input type="search" class="nm-trade-search" name="search-{{side.key}}" data-search="{{side.key}}" value="{{side.search}}" placeholder="{{localize 'NEONMARKET.Trade.Search'}}" aria-label="{{localize 'NEONMARKET.Trade.Search'}}">
+      <div class="nm-trade-inventory" data-side="{{side.key}}">
+        {{#each side.groups as |group|}}
+        <div class="nm-trade-group">
+          <h4>{{group.label}}</h4>
+          {{#each group.rows as |row|}}
+          <button type="button" class="nm-trade-item" data-action="addItem" data-side="{{side.key}}" data-id="{{row.id}}" data-words="{{row.words}}" {{#if row.reason}}disabled{{/if}}>
+            <img src="{{row.img}}" alt="">
+            <span class="nm-trade-what">
+              <strong>{{row.name}}{{#if row.stack}} &times;{{row.have}}{{/if}}</strong>
+              {{#if row.reason}}<small class="reason">{{row.reason}}</small>{{else}}{{#each row.details as |detail|}}<small class="detail">{{detail}}</small>{{/each}}{{/if}}
+            </span>
+            {{#unless row.reason}}<i class="fa-solid fa-plus" aria-hidden="true"></i>{{/unless}}
+          </button>
+          {{/each}}
+        </div>
+        {{else}}
+        <p class="nm-trade-note">{{localize "NEONMARKET.Trade.NothingToAdd"}}</p>
+        {{/each}}
+      </div>
+      {{/if}}
+      <button type="button" class="nm-trade-ready {{#if side.ready}}on{{/if}}" data-action="ready" data-side="{{side.key}}" aria-pressed="{{#if side.ready}}true{{else}}false{{/if}}">
+        <i class="fa-{{#if side.ready}}solid fa-square-check{{else}}regular fa-square{{/if}}" aria-hidden="true"></i> {{localize "NEONMARKET.Trade.Ready"}}
+      </button>
+      {{/if}}
+    </section>
+    {{/each}}
+  </div>
+  <footer>
+    {{#if canApprove}}
+    <button type="button" class="nm-trade-yes" data-action="approve" data-ok="1"><i class="fa-solid fa-gavel" aria-hidden="true"></i> {{localize "NEONMARKET.Trade.Approve"}}</button>
+    <button type="button" data-action="approve" data-ok="0">{{localize "NEONMARKET.Trade.Reject"}}</button>
+    {{/if}}
+    {{#if canCancel}}<button type="button" data-action="cancelTrade"><i class="fa-solid fa-ban" aria-hidden="true"></i> {{localize "NEONMARKET.Trade.Cancel"}}</button>{{/if}}
+  </footer>
+</div>

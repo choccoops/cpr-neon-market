@@ -1733,3 +1733,98 @@
   clip-path: var(--nc-notch-sm);
 }
 .nm-finder .nm-finder-list button:hover { border-color: var(--nc-cyan); color: var(--nc-cyan); }
+
+/* ==========================================================================
+   Trades between characters. Two columns, or one above the other where it's narrow:
+   sized by the window itself (a container), so it's the same on a phone and in a small window.
+   ========================================================================== */
+.nm-trade .window-content { container-type: inline-size; padding: 0; overflow: hidden; }
+.nm-trade-body { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.nm-trade-body > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--nc-line); }
+.nm-trade-status { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--nc-line); background: var(--nc-bg-2); }
+.nm-trade-status i { color: var(--nc-cyan); }
+.nm-trade-status.warn { color: #ffb4a8; }
+.nm-trade-status.warn i { color: #ff5a4f; }
+.nm-trade-sides { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 10px; align-items: start; }
+.nm-trade-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--nc-line-2); background: var(--nc-bg-2); }
+.nm-trade-side.ready { border-color: #48d882; box-shadow: inset 0 0 18px rgba(72, 216, 130, 0.14); }
+.nm-trade-side > header { display: flex; align-items: center; gap: 8px; }
+.nm-trade-side > header img { width: 36px; height: 36px; flex: none; border: 1px solid var(--nc-line-2); object-fit: cover; object-position: top; }
+.nm-trade-side > header div { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.nm-trade-side > header strong { font-family: var(--nc-display); font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; color: var(--nc-yellow); }
+.nm-trade-side small { color: #9a9ebb; }
+.nm-trade-tick { color: #48d882; white-space: nowrap; }
+.nm-trade-money { display: flex; align-items: center; gap: 8px; color: var(--nc-cyan); }
+.nm-trade-lines { list-style: none; margin: 0; padding: 0; border: 0; background: none; }
+.nm-trade .window-content ul.nm-trade-lines { margin: 0; padding: 0; border: 0; background: none; }
+.nm-trade-lines li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; margin: 0; padding: 6px 0; border-top: 1px solid var(--nc-line); }
+.nm-trade :is(.nm-trade-lines, .nm-trade-item) img { width: 32px; height: 32px; border: 0; object-fit: contain; }
+.nm-trade-what { min-width: 0; display: grid; line-height: 1.3; text-align: left; overflow-wrap: anywhere; }
+.nm-trade-what strong { font-weight: 600; color: var(--nc-text); }
+.nm-trade-what .detail { color: var(--nc-cyan); }
+.nm-trade-what .reason { color: #ffb4a8; }
+.nm-trade-qty { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; }
+.nm-trade-note { margin: 0; color: #9a9ebb; font-style: italic; }
+.nm-trade-inventory { display: grid; gap: 4px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
+.nm-trade-group h4, .nm-trade-desk-body h4 { margin: 6px 0 2px; border: 0; font-family: var(--nc-display); font-size: 12px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: var(--nc-pink); }
+.nm-trade-inventory [hidden] { display: none; }
+
+/* Everything that's tapped is at least 40px high. RED and Foundry both style bare buttons and inputs. */
+.neon-market-dialog :is(.nm-trade-body, .nm-trade-desk-body) button {
+  width: auto;
+  min-width: 40px;
+  height: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--nc-line-2);
+  border-radius: 0;
+  background: var(--nc-bg-3);
+  color: var(--nc-text);
+  font-family: var(--nc-display);
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: normal;
+  box-shadow: none;
+}
+.neon-market-dialog :is(.nm-trade-body, .nm-trade-desk-body) button:hover:not(:disabled) { border-color: var(--nc-cyan); color: var(--nc-cyan); }
+.neon-market-dialog :is(.nm-trade-body, .nm-trade-desk-body) button:focus-visible { outline: 2px solid var(--nc-cyan); outline-offset: 1px; }
+.neon-market-dialog :is(.nm-trade-body, .nm-trade-desk-body) button:disabled { opacity: 0.5; cursor: not-allowed; }
+.neon-market-dialog .nm-trade-body button.nm-trade-item { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; width: 100%; padding: 4px 8px; background: none; border-color: transparent; border-top-color: var(--nc-line); font-family: inherit; font-size: 13px; letter-spacing: 0; text-transform: none; }
+.neon-market-dialog .nm-trade-body button.nm-trade-item:disabled { opacity: 0.75; }
+.neon-market-dialog .nm-trade-body button.nm-trade-item[hidden] { display: none; }
+.neon-market-dialog .nm-trade-body button.nm-trade-add { width: 100%; border-style: dashed; }
+.neon-market-dialog .nm-trade-body button.nm-trade-ready { width: 100%; min-height: 44px; font-size: 14px; }
+.neon-market-dialog .nm-trade-body button.nm-trade-ready.on { background: #12351f; border-color: #48d882; color: #a8f5c5; }
+.neon-market-dialog :is(.nm-trade-body, .nm-trade-desk-body) button.nm-trade-yes { background: var(--nc-pink); border-color: var(--nc-pink); color: #0b0006; }
+.neon-market-dialog .nm-trade-body input { height: 40px; margin: 0; padding: 0 8px; border: 1px solid var(--nc-line-2); border-radius: 0; background: var(--nc-bg); color: var(--nc-text); font-size: 16px; }
+.neon-market-dialog .nm-trade-body input[type="number"] { width: 92px; flex: none; text-align: right; }
+.neon-market-dialog .nm-trade-body input[type="search"] { width: 100%; }
+.neon-market-dialog .nm-trade-body input:focus { outline: none; border-color: var(--nc-cyan); box-shadow: 0 0 0 1px var(--nc-cyan); }
+
+@container (max-width: 560px) {
+  .nm-trade-sides { grid-template-columns: minmax(0, 1fr); padding: 6px; }
+  .nm-trade-body > footer button { flex: 1; }
+  .nm-trade-inventory { max-height: 260px; }
+}
+
+.nm-trade-pick { display: grid; gap: 4px; margin-bottom: 10px; }
+.neon-market-dialog .nm-trade-pick select { width: 100%; height: 40px; background: var(--nc-bg-2); color: var(--nc-text); border: 1px solid var(--nc-line-2); border-radius: 0; font-size: 16px; }
+.neon-market-dialog.nm-trade-ask .window-content :is(.form-footer, .dialog-buttons) button { height: 44px; }
+
+.nm-trade-desk-body { max-height: 70vh; overflow-y: auto; }
+.nm-trade-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--nc-line); }
+.nm-trade-row .nm-trade-what { flex: 1 1 200px; }
+.nm-trade-row small { color: #9a9ebb; }
+.nm-trade-row.undone .nm-trade-what { opacity: 0.6; }
+
+.nm-trade-card h5 { margin: 6px 0 0; border: 0; font-family: var(--nc-display); font-size: 11px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: var(--nc-yellow); }
+.nm-trade-card li small { display: block; color: #9a9ebb; }
+.nm-trade-card .nm-trade-undo { width: 100%; min-height: 32px; margin-top: 8px; border: 1px solid var(--nc-line-2); border-radius: 0; background: var(--nc-bg-3); color: var(--nc-text); }
+.nm-trade-card .nm-trade-undo:hover:not(:disabled) { border-color: var(--nc-cyan); color: var(--nc-cyan); }

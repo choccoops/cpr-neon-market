@@ -15,6 +15,10 @@ import { TechConfigApp } from "./apps/tech-config.js";
 import { TechOps } from "./tech/tech-ops.js";
 import { TECH_FLAG, getTech, saveTech, isTech } from "./tech/tech-data.js";
 import { refreshVenues } from "./venues.js";
+import { TradeDesk } from "./trade/trade-desk.js";
+import { TradeClient } from "./trade/trade-client.js";
+import { TradeApp } from "./apps/trade-app.js";
+import { TradeDeskApp } from "./apps/trade-desk-app.js";
 import { getShop, saveShop, isShop } from "./shop-data.js";
 import { CLINIC_FLAG, getClinic, saveClinic, isClinic } from "./clinic/clinic-data.js";
 
@@ -78,6 +82,37 @@ function registerSettings() {
     default: "browse",
     onChange: refreshBrowsers
   });
+  const trade = (key, name, data) => s(key, { name: `NEONMARKET.Trade.Settings.${name}.Name`, hint: `NEONMARKET.Trade.Settings.${name}.Hint`, ...data });
+  trade("tradeEnabled", "Enabled", { type: Boolean, default: true });
+  trade("tradeWho", "Who", {
+    type: String,
+    choices: {
+      everyone: "NEONMARKET.Trade.Settings.Who.Everyone",
+      trusted: "NEONMARKET.Trade.Settings.Who.Trusted",
+      gm: "NEONMARKET.Trade.Settings.Who.GM"
+    },
+    default: "everyone"
+  });
+  trade("tradeApproval", "Approval", { type: Boolean, default: false });
+  trade("tradeInCombat", "Combat", { type: Boolean, default: true });
+  trade("tradeTimeout", "Timeout", { type: Number, range: { min: 15, max: 300, step: 5 }, default: 60 });
+  trade("tradeCard", "Card", {
+    type: String,
+    choices: {
+      public: "NEONMARKET.Trade.Settings.Card.Public",
+      private: "NEONMARKET.Trade.Settings.Card.Private"
+    },
+    default: "private"
+  });
+  s("tradeLog", { config: false, type: Array, default: [] });
+  game.settings.registerMenu(MODULE_ID, "tradeDesk", {
+    name: "NEONMARKET.Trade.Desk.Title",
+    label: "NEONMARKET.Trade.Desk.Menu",
+    hint: "NEONMARKET.Trade.Desk.Hint",
+    icon: "fa-solid fa-handshake",
+    type: TradeDeskApp,
+    restricted: true
+  });
   s("shopFirstNotice", { config: false, type: Boolean, default: false });
   game.settings.register(MODULE_ID, "duckVolume", {
     name: "NEONMARKET.Settings.Duck.Name",
@@ -94,6 +129,8 @@ Hooks.once("init", () => {
   registerSettings();
   Interaction.registerKeybindings();
   Interaction.registerHooks();
+  TradeClient.registerKeybindings();
+  TradeClient.registerHooks();
   registerSystemCart();
 
   Compat.loadTemplates([
@@ -110,7 +147,10 @@ Hooks.once("init", () => {
     `${TEMPLATE_PATH}/clinic-config.hbs`,
     `${TEMPLATE_PATH}/chat-service.hbs`,
     `${TEMPLATE_PATH}/tech.hbs`,
-    `${TEMPLATE_PATH}/tech-config.hbs`
+    `${TEMPLATE_PATH}/tech-config.hbs`,
+    `${TEMPLATE_PATH}/trade.hbs`,
+    `${TEMPLATE_PATH}/trade-desk.hbs`,
+    `${TEMPLATE_PATH}/chat-trade.hbs`
   ]);
 
   const api = {
@@ -146,7 +186,22 @@ Hooks.once("init", () => {
      * options: { count, replace } — replace swaps out earlier rolled stock and keeps the rest.
      */
     rollTechUpgrades: async (target, options) => TechOps.restockActor(await resolveActor(target), options),
-    apps: { ShopApp, ShopConfigApp, FinderApp, ClinicApp, ClinicConfigApp, TechApp, TechConfigApp }
+    /** Trades between two characters. */
+    trade: {
+      /**
+       * Ask for a trade. `from` (an actor this user owns; a GM: any) and `to` are Actors, Tokens or UUIDs; what's left
+       * out is asked for. Resolves to { id, status }, or null when it was refused or called off.
+       */
+      request: (options) => TradeClient.request(options),
+      /** Open a trade's window again: by id, or this user's own. */
+      open: (id) => TradeClient.open(id),
+      /** The open trades this user knows of, as plain data. */
+      list: () => [...TradeClient.views.values()].map((v) => foundry.utils.deepClone(v)),
+      /** GM: every open trade, and the finished ones to undo. */
+      desk: () => TradeDeskApp.open(),
+      client: TradeClient
+    },
+    apps: { TradeApp, TradeDeskApp, ShopApp, ShopConfigApp, FinderApp, ClinicApp, ClinicConfigApp, TechApp, TechConfigApp }
   };
   game.modules.get(MODULE_ID).api = api;
 });
@@ -157,6 +212,8 @@ Hooks.once("ready", () => {
   ClinicOps.init();
   TechOps.init();
   Interaction.registerSocketEvents();
+  TradeDesk.init();
+  TradeClient.init();
   announceShopFirst();
 
   if (game.system.id !== SYSTEM_ID && game.user.isGM) {
@@ -173,6 +230,7 @@ Hooks.on("updateActor", (actor, changes) => {
     || foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.-=${FLAG_KEY}`);
   const walletChanged = foundry.utils.hasProperty(changes, "system.wealth");
   if (shopChanged || walletChanged) ShopApp.refreshFor(actor);
+  if (walletChanged) TradeApp.refreshFor(actor);
   if (shopChanged) FinderApp.refresh();
   const clinicChanged = foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.${CLINIC_FLAG}`)
     || foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.-=${CLINIC_FLAG}`);
@@ -197,6 +255,7 @@ for (const hook of ["createItem", "updateItem", "deleteItem"]) {
       ShopApp.refreshFor(item.parent);
       ClinicApp.refreshFor(item.parent);
       TechApp.refreshFor(item.parent);
+      TradeApp.refreshFor(item.parent);
     }
   });
 }

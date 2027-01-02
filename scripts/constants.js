@@ -66,3 +66,20 @@ export const LIMITS = {
   answerGraceMs: 5_000,
   approvalTimeoutMs: 180_000
 };
+
+/* ---------------------------------------- */
+/*  Trades between characters               */
+/* ---------------------------------------- */
+
+/** Actors that can trade with each other, and the item types that can change hands, in the order they're listed. */
+export const TRADER_TYPES = ["character", "mook"];
+export const TRADE_TYPES = ["weapon", "ammo", "armor", "clothing", "gear", "drug", "cyberdeck", "program", "cyberware", "itemUpgrade", "vehicle"];
+
+export const TRADE_LIMITS = {
+  /** Different items one side can put up. */
+  maxRows: 60,
+  /** How long somebody who dropped out has to come back: long enough to reload the page. */
+  graceMs: 20_000,
+  /** Finished trades the GM can still undo. */
+  maxLog: 20
+};
