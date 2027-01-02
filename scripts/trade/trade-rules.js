@@ -22,9 +22,34 @@ export function canStart(user = game.user) {
 
 export const inCombat = (actor) => [...(game.combats ?? [])].some((c) => c.started && [...(c.combatants ?? [])].some((m) => m.actor?.uuid === actor.uuid));
 
-/** An actor's own name, or its token's when it's the copy behind one unlinked token on a scene. */
+/**
+ * The name players know somebody by, for them and for anything they can read later (cards, ledgers).
+ * A character goes by its own name. Anybody else goes by their token's: a GM who renames an NPC's token
+ * is hiding who it is, so wherever one of its tokens has another name, that's the one. The copy behind an
+ * unlinked token goes by that token's name, whatever it is.
+ */
 export function publicName(actor) {
-  return (actor?.isToken && actor.token?.name) || actor?.name || "";
+  if (!actor) return "";
+  if (actor.isToken) return actor.token?.name || actor.name;
+  if (actor.type === "character") return actor.name;
+  const tokens = [...(actor.getDependentTokens?.({ linked: true }) ?? [])];
+  const here = (t) => Number(t.parent?.id === canvas?.scene?.id);
+  const names = [...tokens.sort((a, b) => here(b) - here(a)).map((t) => t.name), actor.prototypeToken?.name];
+  return names.find((name) => name && name !== actor.name) ?? actor.name;
+}
+
+/** The name to show this user: GMs see who an NPC really is. */
+export function nameFor(user, actor) {
+  return user.isGM && actor && actor.type !== "character" ? actor.name : publicName(actor);
+}
+
+/** Both sides' names as a GM sees them, for what was written with the public ones. */
+export function gmNames({ a, b }) {
+  const names = tellApart([a, b].map((side) => {
+    const actor = fromUuidSync(side.actorUuid);
+    return { name: actor ? nameFor({ isGM: true }, actor) : side.name, user: side.userName };
+  }));
+  return { a: names[0], b: names[1] };
 }
 
 /** Names for a list of { name, user }, with the user in brackets wherever two would read the same. */
@@ -105,9 +130,9 @@ export function describe(item, qty = null) {
 /* ---------------------------------------- */
 
 /** Why no eurobucks can go between these two (mooks have no wallet in RED), or null. */
-export function walletProblem(a, b) {
+export function walletProblem(a, b, user = { isGM: false }) {
   const without = [a, b].find((x) => !CPR.hasWealth(x));
-  return without ? game.i18n.format("NEONMARKET.Trade.NoWallet", { name: publicName(without) }) : null;
+  return without ? game.i18n.format("NEONMARKET.Trade.NoWallet", { name: nameFor(user, without) }) : null;
 }
 
 /** Check what somebody wants to put up. Throws with the reason; returns { items: [{ id, qty }], eb }. */

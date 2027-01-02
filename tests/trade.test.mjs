@@ -446,6 +446,40 @@ for (const [what, who] of [["create", "j"], ["veto", "j"], ["delete", "v"], ["de
   eq("owning both: open at once, both sides theirs", [TradeDesk.trades.get(id).status, ...["a", "b"].map((k) => TradeDesk.trades.get(id).sides[k].userId)], ["open", "p1", "p1"]);
 }
 
+{
+  reset();
+  globalThis.canvas = { scene: { id: "here" } };
+  const v = new Trader({ id: "v", name: "V", owner: "p1", wealth: 1000 });
+  const boss = new Trader({ id: "boss", name: "Adam Smasher", type: "mook", owner: false });
+  register(v, boss);
+  const gm = { isGM: true };
+  const seen = () => [rules.publicName(boss), rules.nameFor(player, boss), rules.nameFor(gm, boss)];
+  boss.prototypeToken = { name: "Big Chromed Guy" };
+  eq("a mook's alias for players, its name for GMs", seen(), ["Big Chromed Guy", "Big Chromed Guy", "Adam Smasher"]);
+  boss.prototypeToken.name = "Adam Smasher";
+  boss.getDependentTokens = () => [{ name: "Stranger", parent: { id: "there" } }, { name: "Masked Man", parent: { id: "here" } }];
+  eq("a placed token renamed by hand counts, the one on this scene first", seen(), ["Masked Man", "Masked Man", "Adam Smasher"]);
+  v.add(thing("Meds", "drug", { amount: 5 }));
+  const { id } = await ops.request({ fromUuid: v.uuid, toUuid: boss.uuid }, player);
+  const busy = await ops.request({ fromUuid: v.uuid, toUuid: boss.uuid }, player).catch((err) => err.message);
+  await ops.answer({ id, accept: true }, gmUser);
+  await ops.offer({ id, side: "a", items: [{ id: "Meds", qty: 1 }] }, player);
+  await tick(id, "a", player);
+  await tick(id, "b", gmUser);
+  eq("the trade went through", last("tradeEnd").reason, "completed");
+  eq("nothing sent, posted or logged has the real name", JSON.stringify([told, chat, settings.tradeLog, busy]).includes("Smasher"), false);
+  eq("the GM's list does", rules.gmNames(settings.tradeLog[0].sides), { a: "V", b: "Adam Smasher" });
+
+  const { TradeClient } = await load("scripts/trade/trade-client.js");
+  const view = last("tradeEnd").view;
+  game.user = player;
+  const theirs = TradeClient._named(view);
+  game.user = gmUser;
+  const ours = TradeClient._named(view);
+  eq("each screen its own", [theirs.sides.b.name, theirs.noMoney.includes("Smasher"), ours.sides.b.name, ours.noMoney.includes("Smasher")], ["Masked Man", false, "Adam Smasher", true]);
+  globalThis.canvas = null;
+}
+
 /* ---------- what each screen does with it ---------- */
 
 {

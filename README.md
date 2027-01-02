@@ -153,8 +153,10 @@ where it was. If the GM whose client holds the trade leaves or reloads, the trad
 
 A player who owns both characters trades with themself: one window, both sides theirs to fill and tick, and nobody to ask.
 
-Characters go by their actor's name, and an unlinked token by the token's. If both sides have the same name,
-the user trading for each is added in brackets.
+Characters go by their actor's name. Mooks go by their token's, so an NPC whose token you renamed keeps its
+secret: players, the result card and ledgers show only that name, while GMs see the actor's name in the windows.
+An unlinked token always goes by its own name there. If both sides have the same name, the user trading for each
+is added in brackets.
 
 ### What can be traded
 

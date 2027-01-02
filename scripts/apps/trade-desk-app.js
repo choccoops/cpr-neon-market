@@ -1,6 +1,7 @@
 import { MODULE_ID, TEMPLATE_PATH } from "../constants.js";
 import { formatEb } from "../shop-data.js";
 import { TradeDesk } from "../trade/trade-desk.js";
+import { gmNames } from "../trade/trade-rules.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const client = () => game.modules.get(MODULE_ID).api.trade.client;
@@ -50,7 +51,7 @@ export class TradeDeskApp extends HandlebarsApplicationMixin(ApplicationV2) {
         status: L(`Desk.Status.${v.status}`), approval: v.status === "approval"
       })),
       done: TradeDesk.log().map((e) => ({
-        id: e.id, undone: e.undone, names: `${e.sides.a.name} ⇄ ${e.sides.b.name}`,
+        id: e.id, undone: e.undone, names: Object.values(gmNames(e.sides)).join(" ⇄ "),
         when: new Date(e.at).toLocaleString(game.i18n.lang, { dateStyle: "short", timeStyle: "short" }),
         gave: given(e.sides.a), got: given(e.sides.b)
       }))

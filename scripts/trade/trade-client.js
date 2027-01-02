@@ -4,7 +4,7 @@ import { ShopSocket } from "../socket.js";
 import { TradeApp } from "../apps/trade-app.js";
 import { TradeDeskApp } from "../apps/trade-desk-app.js";
 import { TradeDesk } from "./trade-desk.js";
-import { canStart, canTrade, publicName, tellApart } from "./trade-rules.js";
+import { canStart, canTrade, nameFor, gmNames, publicName, tellApart, walletProblem } from "./trade-rules.js";
 
 const L = (key, data) => (data ? game.i18n.format(`NEONMARKET.Trade.${key}`, data) : game.i18n.localize(`NEONMARKET.Trade.${key}`));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -64,7 +64,17 @@ export const TradeClient = {
   /*  What the GM's client says               */
   /* ---------------------------------------- */
 
+  /** Trades come with the names players may see. */
+  _named(view) {
+    if (!game.user.isGM) return view;
+    const names = gmNames(view.sides);
+    const sides = Object.fromEntries(["a", "b"].map((k) => [k, { ...view.sides[k], name: names[k] }]));
+    const actors = ["a", "b"].map((k) => fromUuidSync(view.sides[k].actorUuid));
+    return { ...view, sides, noMoney: view.noMoney && actors.every(Boolean) ? walletProblem(...actors, game.user) : view.noMoney };
+  },
+
   onState(view) {
+    view = this._named(view);
     const before = this.views.get(view.id);
     if (before && before.gmId === view.gmId && before.rev > view.rev) return;
     this.views.set(view.id, view);
@@ -83,6 +93,7 @@ export const TradeClient = {
   },
 
   onEnd({ view, reason, by }) {
+    view = this._named(view);
     const known = this.views.delete(view.id);
     this._closePrompt(view.id);
     TradeApp.instances.get(view.id)?.finish();
@@ -155,7 +166,7 @@ export const TradeClient = {
     const b = await toActor(to);
     if (!a || !b || a.uuid === b.uuid) return this.pick({ from: a, to: a?.uuid === b?.uuid ? null : b });
     const res = await this.tell("request", { fromUuid: a.uuid, toUuid: b.uuid });
-    if (res?.status === "requested") ui.notifications.info(L("Waiting", { name: publicName(b) }));
+    if (res?.status === "requested") ui.notifications.info(L("Waiting", { name: nameFor(game.user, b) }));
     return res;
   },
 
@@ -212,7 +223,7 @@ export const TradeClient = {
     const giver = from ?? givers[0];
     const partner = to ?? partners.find((x) => x.uuid !== giver.uuid);
     const options = (list, chosen) => {
-      const names = tellApart(list.map((x) => ({ name: publicName(x), user: ownerName(x) })));
+      const names = tellApart(list.map((x) => ({ name: nameFor(game.user, x), user: ownerName(x) })));
       return list.map((x, i) => `<option value="${esc(x.uuid)}"${x.uuid === chosen?.uuid ? " selected" : ""}>${esc(names[i])}</option>`).join("");
     };
     const picked = await Compat.DialogV2.wait({
@@ -251,7 +262,7 @@ export const TradeClient = {
     }
     const all = game.user.isGM ? [...this.partners(), ...game.actors.filter((x) => canTrade(x))] : this.partners();
     const people = [...new Map(all.map((x) => [x.uuid, x])).values()];
-    const named = (test) => people.filter((x) => test(publicName(x).toLowerCase()));
+    const named = (test) => people.filter((x) => [nameFor(game.user, x), publicName(x)].some((n) => test(n.toLowerCase())));
     const found = [named((n) => n === wanted), named((n) => n.startsWith(wanted)), named((n) => n.includes(wanted))].find((l) => l.length) ?? [];
     if (!found.length) ui.notifications.warn(L("Error.NoSuch", { name: match[2].trim() }));
     else if (found.length > 1) this.pick({ from: this.actingActor(), to: found[0] });
@@ -372,10 +383,11 @@ export const TradeClient = {
   async undo(id) {
     const entry = TradeDesk.log().find((e) => e.id === id);
     if (!entry || !game.user.isGM) return null;
+    const names = gmNames(entry.sides);
     const ok = await Compat.DialogV2.confirm({
       classes: ["neon-market-dialog"],
       window: { title: L("Desk.Undo") },
-      content: `<p>${L("Desk.UndoAsk", { a: esc(entry.sides.a.name), b: esc(entry.sides.b.name) })}</p>`,
+      content: `<p>${L("Desk.UndoAsk", { a: esc(names.a), b: esc(names.b) })}</p>`,
       rejectClose: false
     });
     if (!ok) return null;

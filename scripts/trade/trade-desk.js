@@ -5,7 +5,7 @@ import { planSwap, writeSwap, rollback } from "../item-mover.js";
 import { formatEb } from "../shop-data.js";
 import { ShopSocket } from "../socket.js";
 import { requireAccess } from "../venues.js";
-import { canStart, canTrade, inCombat, publicName, tellApart, refusal, refusalText, walletProblem, checkOffer, currentOffer, arrivalState, overweight } from "./trade-rules.js";
+import { canStart, canTrade, inCombat, publicName, nameFor, tellApart, refusal, refusalText, walletProblem, checkOffer, currentOffer, arrivalState, overweight } from "./trade-rules.js";
 
 const L = (key, data) => (data ? game.i18n.format(`NEONMARKET.Trade.${key}`, data) : game.i18n.localize(`NEONMARKET.Trade.${key}`));
 const fail = (key, data) => new Error(L(`Error.${key}`, data));
@@ -62,8 +62,8 @@ export class TradeDesk {
         throw fail("NotHere");
       }
     }
-    this.#requireAllowed(a, b);
-    for (const actor of [a, b]) if (this.forActor(actor.uuid)) throw fail("Busy", { name: publicName(actor) });
+    this.#requireAllowed(a, b, user);
+    for (const actor of [a, b]) if (this.forActor(actor.uuid)) throw fail("Busy", { name: nameFor(user, actor) });
 
     const sides = { a: this.#side(a, user), b: this.#side(b, user) };
     const names = tellApart(SIDES.map((k) => ({ name: sides[k].name, user: sides[k].userName })));
@@ -95,8 +95,9 @@ export class TradeDesk {
     };
   }
 
-  static #requireAllowed(a, b) {
-    if (!setting("tradeInCombat")) for (const actor of [a, b]) if (inCombat(actor)) throw fail("Combat", { name: publicName(actor) });
+  /** `user`: who is told. Left out, both sides are. */
+  static #requireAllowed(a, b, user = { isGM: false }) {
+    if (!setting("tradeInCombat")) for (const actor of [a, b]) if (inCombat(actor)) throw fail("Combat", { name: nameFor(user, actor) });
   }
 
   static async answer({ id, accept }, user) {
@@ -293,8 +294,8 @@ export class TradeDesk {
     const entry = {
       id: trade.id, at: Date.now(), undone: false, landed, notes,
       sides: Object.fromEntries(SIDES.map((k) => {
-        const { actorUuid, name, img, userId, offer, lines } = trade.sides[k];
-        return [k, { actorUuid, name, img, userId, eb: offer.eb, lines }];
+        const { actorUuid, name, img, userId, userName, offer, lines } = trade.sides[k];
+        return [k, { actorUuid, name, img, userId, userName, eb: offer.eb, lines }];
       }))
     };
     try {
@@ -357,7 +358,7 @@ export class TradeDesk {
     const a = await fromUuid(entry.sides.a.actorUuid);
     const b = await fromUuid(entry.sides.b.actorUuid);
     if (!a || !b) throw fail("BadActor");
-    for (const actor of [a, b]) if (this.forActor(actor.uuid)) throw fail("Busy", { name: publicName(actor) });
+    for (const actor of [a, b]) if (this.forActor(actor.uuid)) throw fail("Busy", { name: nameFor(user, actor) });
 
     const back = (landed, holder) => {
       const rows = new Map();
@@ -365,7 +366,7 @@ export class TradeDesk {
         const item = holder.items.get(row.id);
         // Two stacks that were given may have become one.
         const qty = (rows.get(row.id)?.qty ?? 0) + (row.qty ?? 1);
-        if (!item || (CPR.isStackable(item) && CPR.getAmount(item) < qty)) throw fail("UndoGone", { item: row.name, name: publicName(holder) });
+        if (!item || (CPR.isStackable(item) && CPR.getAmount(item) < qty)) throw fail("UndoGone", { item: row.name, name: nameFor(user, holder) });
         const reason = refusal(item);
         if (reason) throw new Error(`${item.name}: ${refusalText(reason)}`);
         rows.set(row.id, { id: row.id, qty, state: row.was === "owned" ? "owned" : "carried" });
