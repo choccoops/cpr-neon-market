@@ -976,6 +976,173 @@
           "Effect": "Woven nanofiber layers. +2 SP to every location that has SP, to a maximum of 18, with no added armor penalty."
         }
       }
+    },
+    "Trade": {
+      "Title": "Trade",
+      "With": "Trade with…",
+      "YouGive": "You give",
+      "TheyGive": "They give",
+      "Gives": "{name} gives",
+      "Eurobucks": "Eurobucks",
+      "Of": "of {max}",
+      "Ready": "Ready",
+      "Cancel": "Cancel trade",
+      "Approve": "Approve",
+      "Reject": "Refuse",
+      "Add": "Add items",
+      "DoneAdding": "Done adding",
+      "Search": "Search items",
+      "NothingToAdd": "Nothing here to trade.",
+      "NothingYet": "Nothing yet",
+      "Remove": "Take back {item}",
+      "Less": "One less",
+      "More": "One more",
+      "Amount": "Amount",
+      "All": "All {n}",
+      "Rounds": "{n} loaded",
+      "RoundsOf": "{n} loaded: {ammo}",
+      "Includes": "With {items}",
+      "Worn": "Being worn or held; comes off",
+      "NoWallet": "{name} has no eurobuck wallet, so only items can be traded.",
+      "Waiting": "Asked {name} for a trade.",
+      "StillOpen": "The trade is still open. Type /trade to see it again.",
+      "Ask": {
+        "Title": "Trade?",
+        "Text": "<strong>{user}</strong> wants a trade between <strong>{name}</strong> and <strong>{other}</strong>.",
+        "Hint": "Nothing changes hands until both sides are ready. The offer stands for {seconds} seconds.",
+        "Accept": "Accept",
+        "Decline": "Decline"
+      },
+      "Pick": {
+        "From": "Trading",
+        "To": "With",
+        "Ask": "Ask for a trade"
+      },
+      "Status": {
+        "Requested": "Waiting for {name} to accept.",
+        "Open": "Add what you give, then tick Ready. Any change takes back both ticks.",
+        "Approval": "Both sides are ready. Waiting for the GM to approve.",
+        "Watching": "You're watching this trade.",
+        "Away": "{name} lost connection. The trade waits a moment for them to come back."
+      },
+      "End": {
+        "completed": "{a} and {b} traded.",
+        "declined": "{by} declined the trade.",
+        "cancelled": "{by} cancelled the trade.",
+        "timeout": "Nobody answered the trade in time.",
+        "denied": "The GM refused the trade. Nothing changed hands.",
+        "vetoed": "The trade was stopped. Nothing changed hands.",
+        "left": "{by} left, so the trade is off.",
+        "gone": "One of the traders is gone, so the trade is off.",
+        "gmLeft": "The GM left, so the trade is off. Check your items if you had both just ticked Ready."
+      },
+      "Refuse": {
+        "NotPhysical": "Not something you can hand over",
+        "Core": "A core item",
+        "Lifestyle": "Housing and lifestyle stay with the character",
+        "CorpPerk": "Belongs to the corp",
+        "FullBorg": "Part of a full borg body",
+        "PartOf": "Part of {item}",
+        "InBody": "Installed in the body; have it taken out first",
+        "Installed": "Installed in {item}; uninstall it first",
+        "NoneLeft": "None left",
+        "Rezzed": "{item} is Rezzed; Derez it first",
+        "Cybersuite": "Holds a Cybersuite's built-in quickhacks"
+      },
+      "Error": {
+        "Off": "Trading between characters is switched off in this world.",
+        "MayNot": "You can't start trades in this world.",
+        "GMOnly": "Only the GM can do that.",
+        "BadActor": "Only characters and mooks can trade with each other.",
+        "Self": "Pick two different characters.",
+        "NotHere": "They aren't here to trade with.",
+        "Busy": "{name} is already in a trade.",
+        "Combat": "{name} is in combat.",
+        "Gone": "That trade is over.",
+        "NotYours": "That isn't your side of the trade.",
+        "NotOpen": "The trade isn't open.",
+        "Changed": "The offer changed. Check it and tick Ready again.",
+        "Nothing": "Put something up first.",
+        "ItemGone": "That item is gone.",
+        "TooMany": "That's more than {max} different items.",
+        "BadQty": "There are only {have} of {item}.",
+        "Whole": "{item} has upgrades, so the whole stack goes.",
+        "BadMoney": "Eurobucks go by whole numbers.",
+        "Stopped": "Something stopped an item on {name}, so nothing changed hands.",
+        "NoUndo": "That trade can't be undone.",
+        "UndoGone": "{name} doesn't have all of {item} any more, so the trade can't be undone.",
+        "NoCharacter": "You have no character to trade for.",
+        "Nobody": "There's nobody to trade with.",
+        "NoSuch": "Nobody called {name} to trade with.",
+        "NotTheirs": "Only {name}'s own items go here."
+      },
+      "Ledger": {
+        "Traded": "Trade with {name}",
+        "Undone": "Trade with {name} undone"
+      },
+      "Card": {
+        "Done": "Trade",
+        "Undone": "Trade undone",
+        "Gave": "{name} gave",
+        "TookBack": "{name} took back",
+        "Nothing": "Nothing",
+        "LeftOwned": "{name} had no carry slots left, so it arrived as owned, not carried.",
+        "Overweight": "{name} is now over their weight limit."
+      },
+      "Desk": {
+        "Title": "Trades between characters",
+        "Menu": "Open trades",
+        "Hint": "Watch, approve or cancel open trades, and undo finished ones.",
+        "Open": "Open now",
+        "NoneOpen": "No open trades.",
+        "Done": "Finished",
+        "NoneDone": "No finished trades.",
+        "Watch": "Watch",
+        "Undo": "Undo trade",
+        "Undone": "Undone",
+        "UndoAsk": "Give everything <strong>{a}</strong> and <strong>{b}</strong> traded back, as it is now?",
+        "Status": {
+          "requested": "Waiting for an answer",
+          "open": "Open",
+          "approval": "Waiting for your approval",
+          "running": "Changing hands"
+        }
+      },
+      "Key": {
+        "Name": "Trade with a character",
+        "Hint": "Asks for a trade with the character under the pointer or the one you target. Brings back the trade you have open."
+      },
+      "Settings": {
+        "Enabled": {
+          "Name": "Trades between characters",
+          "Hint": "Players can trade items and eurobucks with each other and with NPCs. A GM has to be online."
+        },
+        "Who": {
+          "Name": "Who may start a trade",
+          "Hint": "Anybody can still answer one.",
+          "Everyone": "Everyone",
+          "Trusted": "Trusted players and GMs",
+          "GM": "GMs only"
+        },
+        "Approval": {
+          "Name": "GM approves trades between characters",
+          "Hint": "When both sides are ready, the trade waits for a GM. Trades a GM takes part in don't."
+        },
+        "Combat": {
+          "Name": "Trades during combat",
+          "Hint": "Off: nobody in a running combat can trade."
+        },
+        "Timeout": {
+          "Name": "Time to answer a trade",
+          "Hint": "Seconds before an unanswered request goes away."
+        },
+        "Card": {
+          "Name": "Trade result card",
+          "Hint": "Who sees in chat what changed hands.",
+          "Public": "Everyone",
+          "Private": "The two sides and GMs"
+        }
+      }
     }
   }
 }

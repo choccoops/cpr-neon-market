@@ -132,6 +132,83 @@ install tree (`flags.cprInstallTree`) the system uses when you drag items betwee
 Loaded ammunition never comes along. A loaded weapon is unloaded before it's sold, and the
 rounds go back to the seller's ammo.
 
+## Trading between characters
+
+Two characters, or a character and a mook, can swap items and eurobucks directly. Like shops, this needs a
+GM online: the GM's client makes every change, in one go, and puts everything back if any part fails.
+
+1. **Ask.** Any of these:
+   - *Trade with…* (two arrows) on your own token's HUD. Target somebody first to ask them straight away.
+   - Right-click a character in the Actors sidebar, or a player in the player list.
+   - `/trade Name` in chat, or `/trade` to pick from a list. It also brings back a trade whose window you closed.
+   - The key *Trade with a character* (unassigned; set it in *Configure Controls*). It asks whoever is under the pointer or targeted.
+   - Neon Mobile's Tools menu.
+2. **They accept,** within a minute. A character's player answers for it. If nobody who owns it is online, or it's an NPC, the GM does.
+3. **Add items and eurobucks.** *Add items* lists your gear by type; tap to add. Dropping an item from your sheet works too.
+4. **Both tick Ready.** Any change to either offer, even a shot fired from an offered gun, takes back both ticks.
+
+Foundry opens a token's HUD only for its owner, so the button isn't on somebody else's token. A character can
+be in one trade at a time. A player who drops out has 20 seconds to come back, and a reload picks the trade up
+where it was. If the GM whose client holds the trade leaves or reloads, the trade is off.
+
+A player who owns both characters trades with themself: one window, both sides theirs to fill and tick, and nobody to ask.
+
+Characters go by their actor's name. Mooks go by their token's, so an NPC whose token you renamed keeps its
+secret: players, the result card and ledgers show only that name, while GMs see the actor's name in the windows.
+An unlinked token always goes by its own name there. If both sides have the same name, the user trading for each
+is added in brackets.
+
+### What can be traded
+
+Weapons, ammo, armor, clothing, gear, drugs, cyberdecks, programs, cyberware, item upgrades and vehicle items.
+
+- **A weapon** takes its upgrades and the rounds in its magazine along. Spare rounds stay, unless you add them too.
+- **A cyberdeck** takes its programs and hardware along, and **loose cyberware** its options. Anything else that's installed has to be uninstalled first.
+- **Everything arrives carried,** not worn or held. Programs arrive Derezzed.
+- **Stacks join** only if RED would stack them and no module has marked one of them differently.
+- **Mooks have no wallet** in RED, so trades with them are items only.
+- **Refused, with the reason on the row:** installed cyberware, core items, housing and lifestyle, corp perks, a full borg body, what an installed piece of chrome provides (a pop-up's weapon, built-in options), decks with a Rezzed Black ICE or a Cybersuite's own quickhacks.
+
+### For the GM
+
+*Trades between characters* (`/trades`, or *Open trades* in the module settings) lists the open trades to watch,
+approve or cancel, and the last 20 finished ones. **Undo trade**, there or on the result card, hands everything
+back as it is now: rounds fired since stay fired. If something has been sold, used up or installed since, it
+says so and changes nothing. A GM can start a trade between any two characters.
+
+### Next to Item Piles
+
+Item Piles' *Request Trade* keeps working and isn't touched. The differences:
+
+| | Neon Market | Item Piles |
+| --- | --- | --- |
+| Weapons, armor, cyberware, cyberdecks, programs | Yes, with what's installed and loaded | A player can't offer them: RED gives them no amount |
+| Where changes are made | On the GM's client, all or nothing | On each player's client |
+| Eurobucks | In RED's ledger, naming the other side | Written without a ledger line, unless Neon At Home adds one |
+| NPCs | Anybody can ask one; the GM answers | Only when the GM joins in as that NPC |
+| Without a GM online | No | Yes |
+
+### For macros and modules
+
+```js
+const { trade } = game.modules.get("cpr-neon-market").api;
+await trade.request({ from, to }); // Actors, Tokens or UUIDs; whatever is left out is asked for. { id, status } or null
+trade.open(id);                    // show a trade's window again; without an id, your own
+trade.list();                      // open trades you're in (GM: all), as plain data
+trade.desk();                      // GM: the list of trades
+```
+
+| Hook | Runs on | |
+| --- | --- | --- |
+| `cpr-neon-market.tradeRequested` | GMs, both sides and whoever asked | |
+| `cpr-neon-market.preTrade` | The GM's client that makes the changes | Return `false` to stop the trade. Not awaited. |
+| `cpr-neon-market.tradeCompleted` | GMs, both sides and whoever asked | |
+| `cpr-neon-market.tradeCancelled` | GMs, both sides and whoever asked | Also has `reason`: `declined`, `timeout`, `cancelled`, `denied`, `vetoed`, `left` or `gone` |
+
+Each gets one object: `{ id, startedBy, from, to }`. `startedBy` is a user id. `from` and `to` are
+`{ actorUuid, name, userId, eurobucks, items: [{ id, name, type, quantity }] }`, with what that side **gives**.
+Item ids are those on the giver.
+
 ## Ripperdoc clinics and hospitals
 
 ![A ripperdoc clinic](docs/clinic.png)
@@ -274,6 +351,12 @@ api.configureTech(actorOrUuid); // GM: tech shop settings
 | Chat receipts | Private | Public, GM + owners only, or none. |
 | Show price categories | On | Cheap, Everyday, Costly and so on, from the core book. |
 | Buying from RED's item browser | Browsing only | *Players can buy there* gives RED's own cart back. See below. |
+| Trades between characters | On | Lets characters trade with each other. |
+| Who may start a trade | Everyone | Everyone, trusted players and GMs, or GMs only. |
+| GM approves trades between characters | Off | A trade both sides agreed to waits for a GM, unless a GM is one of the sides. |
+| Trades during combat | On | Off: nobody in a running combat can trade. |
+| Time to answer a trade | 60 | Seconds. |
+| Trade result card | The two sides and GMs | Or everyone. |
 | Scene music while shopping | 20% | Client setting: playlist volume while a shop is open. |
 
 ## Cyberpunk RED's item browser and cart

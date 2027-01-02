@@ -1,0 +1,25 @@
+<div class="nm-trade-desk-body">
+  <h4>{{localize "NEONMARKET.Trade.Desk.Open"}}</h4>
+  {{#each open as |t|}}
+  <div class="nm-trade-row">
+    <div class="nm-trade-what"><strong>{{t.names}}</strong><small>{{t.status}}</small></div>
+    {{#if t.approval}}
+    <button type="button" class="nm-trade-yes" data-action="approve" data-ok="1" data-id="{{t.id}}">{{localize "NEONMARKET.Trade.Approve"}}</button>
+    <button type="button" data-action="approve" data-ok="0" data-id="{{t.id}}">{{localize "NEONMARKET.Trade.Reject"}}</button>
+    {{/if}}
+    <button type="button" data-action="watch" data-id="{{t.id}}">{{localize "NEONMARKET.Trade.Desk.Watch"}}</button>
+    <button type="button" data-action="cancelTrade" data-id="{{t.id}}">{{localize "NEONMARKET.Trade.Cancel"}}</button>
+  </div>
+  {{else}}
+  <p class="nm-trade-note">{{localize "NEONMARKET.Trade.Desk.NoneOpen"}}</p>
+  {{/each}}
+  <h4>{{localize "NEONMARKET.Trade.Desk.Done"}}</h4>
+  {{#each done as |t|}}
+  <div class="nm-trade-row {{#if t.undone}}undone{{/if}}">
+    <div class="nm-trade-what"><strong>{{t.names}}</strong><small>{{t.when}}</small><small>→ {{t.gave}}</small><small>← {{t.got}}</small></div>
+    <button type="button" data-action="undo" data-id="{{t.id}}" {{#if t.undone}}disabled{{/if}}>{{#if t.undone}}{{localize "NEONMARKET.Trade.Desk.Undone"}}{{else}}{{localize "NEONMARKET.Trade.Desk.Undo"}}{{/if}}</button>
+  </div>
+  {{else}}
+  <p class="nm-trade-note">{{localize "NEONMARKET.Trade.Desk.NoneDone"}}</p>
+  {{/each}}
+</div>

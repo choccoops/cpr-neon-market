@@ -87,6 +87,7 @@ globalThis.Hooks = {
   once() {},
   off(_name, id) { hooks.delete(id); },
   callAll(name, ...args) { for (const h of [...hooks.values()]) if (h.name === name) h.fn(...args); },
+  call(name, ...args) { return ![...hooks.values()].some((h) => h.name === name && h.fn(...args) === false); },
   count: (name) => [...hooks.values()].filter((h) => h.name === name).length
 };
 globalThis.Handlebars = { escapeExpression: (s) => String(s).replace(/[&<>"'`=]/g, (c) => `&#x${c.charCodeAt(0).toString(16)};`) };
@@ -186,6 +187,10 @@ export class MockActor extends Actor {
   async update(changes) { permit(this, "update Actor"); for (const [k, v] of Object.entries(changes)) setProperty(this, k, v); }
   async createEmbeddedDocuments(_t, list) { permit(this, "create Item"); return list.map((d) => this.add({ id: `new${++n}`, ...d })); }
   async deleteEmbeddedDocuments(_t, ids) { permit(this, "delete Item"); for (const id of ids) this.items.delete(id); }
+  async updateEmbeddedDocuments(_t, list) {
+    permit(this, "update Item");
+    for (const { _id, ...changes } of list) for (const [k, v] of Object.entries(changes)) setProperty(this.items.get(_id), k, v);
+  }
   async installItems(items) { for (const i of items) i.system.isInstalled = true; this.installed = items.map((i) => i.id); return true; }
   async loseHumanityValue(items, mode) { this.lostFor = items.map((i) => i.id); this.lossMode = mode; }
 }

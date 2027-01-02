@@ -2,6 +2,7 @@ import { MODULE_ID, LIMITS } from "./constants.js";
 import { Compat } from "./compat.js";
 import { CPR } from "./cpr-adapter.js";
 import { getTree } from "./item-migrate.js";
+import { RESTORE_OPTIONS, rollback, stacks } from "./item-mover.js";
 import { ShopSocket } from "./socket.js";
 import { requireAccess } from "./venues.js";
 import {
@@ -9,13 +10,6 @@ import {
 } from "./shop-data.js";
 
 const { deepClone } = foundry.utils;
-
-/**
- * Put deleted items back exactly as they were, ids and installed upgrades included.
- * cprIsMigrating makes CPRActor hand the data straight to Foundry: its normal path would
- * duplicate every upgrade of a weapon, armor or clothing item that comes back with its upgrades.
- */
-const RESTORE_OPTIONS = { keepId: true, cprIsMigrating: true, CPRsplitStack: true };
 
 /**
  * Transactions run only on the active GM client.
@@ -98,7 +92,7 @@ export class Transactions {
       await saveShop(shopActor, working);
       undo.push(() => saveShop(shopActor, original));
     } catch (err) {
-      await this.#rollback(undo);
+      await rollback(undo);
       throw err;
     }
 
@@ -205,7 +199,7 @@ export class Transactions {
       await saveShop(shopActor, working);
       undo.push(() => saveShop(shopActor, original));
     } catch (err) {
-      await this.#rollback(undo);
+      await rollback(undo);
       throw err;
     }
 
@@ -266,9 +260,7 @@ export class Transactions {
 
     if (CPR.isStackable(data)) {
       const units = Math.max(1, line.units);
-      const existing = carriesUpgrades ? null : actor.items.find((i) =>
-        i.type === data.type && i.name === data.name && CPR.isStackable(i) && !CPR.hasInstalled(i) && !CPR.isInstalled(i)
-        && CPR.sameClothes(i, data));
+      const existing = carriesUpgrades ? null : actor.items.find((i) => !CPR.isInstalled(i) && stacks(i, data));
       if (existing) {
         const before = CPR.getAmount(existing);
         await existing.update({ "system.amount": before + units });
@@ -315,16 +307,6 @@ export class Transactions {
       await actor.deleteEmbeddedDocuments("Item", ids, { cprIsMigrating: true });
     } catch (err) {
       console.error(`${MODULE_ID} | could not remove a partly delivered item`, err);
-    }
-  }
-
-  static async #rollback(undo) {
-    for (const step of undo.reverse()) {
-      try {
-        await step();
-      } catch (err) {
-        console.error(`${MODULE_ID} | rollback step failed`, err);
-      }
     }
   }
 

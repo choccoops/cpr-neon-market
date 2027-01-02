@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.0
+
+**Characters can trade with each other.** Unit-tested, and the main flow run live with two clients.
+
+- **Items and eurobucks both ways in one go,** between any two characters or mooks. Both sides see both offers and tick *Ready*; any change takes back both ticks. It happens completely or not at all.
+- **Things travel the RED way:** a gun with its upgrades and the rounds in its magazine, a cyberdeck with its programs, loose cyberware with its options. What can't be handed over (installed cyberware, housing, a full borg body) is listed with the reason.
+- **Made for taps.** The window works at phone width without dragging anything.
+- **Ways in:** *Trade with…* on your token's HUD, in the Actors sidebar and in the player list, `/trade Name`, a key you can assign, Neon Mobile's Tools menu, and the module's API.
+- **For the GM:** *Trades between characters* (`/trades`, or in the module settings) lists open trades to watch, approve or cancel, and finished ones to undo. Settings for who may start one, approval, combat, the time to answer and who sees the result.
+- **For other modules:** the hooks `tradeRequested`, `preTrade`, `tradeCompleted` and `tradeCancelled`.
+
 ## 1.8.3
 
 Found running the player checks live with two clients.

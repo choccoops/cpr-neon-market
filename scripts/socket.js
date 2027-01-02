@@ -44,16 +44,19 @@ export class ShopSocket {
     this.#events.set(event, handler);
   }
 
-  static emit(event, payload) {
-    game.socket.emit(SOCKET_NAME, { kind: "event", event, payload });
+  /** GM: tell every other client, or only the users in `to`. */
+  static emit(event, payload, to = null) {
+    const msg = { kind: "event", event, payload };
+    if (to) game.socket.emit(SOCKET_NAME, msg, { recipients: to });
+    else game.socket.emit(SOCKET_NAME, msg);
   }
 
   /**
-   * Ask the active GM to run an operation. If this client is the active GM it runs locally.
+   * Ask the active GM to run an operation, or the GM given as `gm` (whoever holds a trade, even if
+   * another GM has become the active one since). If that's this client it runs locally.
    * @returns {Promise<any>} the handler result; rejects with the handler's error message.
    */
-  static async request(op, payload, { timeout } = {}) {
-    const gm = Compat.activeGM;
+  static async request(op, payload, { timeout, gm = Compat.activeGM } = {}) {
     if (!gm) throw new Error(game.i18n.localize("NEONMARKET.Error.NoGM"));
     if (gm.isSelf) return this.#run(op, payload, game.user);
 
