@@ -22,10 +22,15 @@ export function canStart(user = game.user) {
 
 export const inCombat = (actor) => [...(game.combats ?? [])].some((c) => c.started && [...(c.combatants ?? [])].some((m) => m.actor?.uuid === actor.uuid));
 
-/** The name other players know somebody by: a GM renames an NPC's token for that. */
+/** An actor's own name, or its token's when it's the copy behind one unlinked token on a scene. */
 export function publicName(actor) {
-  if (!actor) return "";
-  return actor.hasPlayerOwner ? actor.name : actor.token?.name || actor.prototypeToken?.name || actor.name;
+  return (actor?.isToken && actor.token?.name) || actor?.name || "";
+}
+
+/** Names for a list of { name, user }, with the user in brackets wherever two would read the same. */
+export function tellApart(list) {
+  const count = (name) => list.filter((x) => x.name === name).length;
+  return list.map(({ name, user }) => (count(name) > 1 && user ? `${name} (${user})` : name));
 }
 
 /* ---------------------------------------- */

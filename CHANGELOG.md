@@ -2,7 +2,7 @@
 
 ## 1.9.0
 
-**Characters can trade with each other.** Unit-tested, with the windows checked as static pages; untested at a live table.
+**Characters can trade with each other.** Unit-tested, and the main flow run live with two clients.
 
 - **Items and eurobucks both ways in one go,** between any two characters or mooks. Both sides see both offers and tick *Ready*; any change takes back both ticks. It happens completely or not at all.
 - **Things travel the RED way:** a gun with its upgrades and the rounds in its magazine, a cyberdeck with its programs, loose cyberware with its options. What can't be handed over (installed cyberware, housing, a full borg body) is listed with the reason.

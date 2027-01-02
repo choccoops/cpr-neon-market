@@ -151,6 +151,11 @@ Foundry opens a token's HUD only for its owner, so the button isn't on somebody 
 be in one trade at a time. A player who drops out has 20 seconds to come back, and a reload picks the trade up
 where it was. If the GM whose client holds the trade leaves or reloads, the trade is off.
 
+A player who owns both characters trades with themself: one window, both sides theirs to fill and tick, and nobody to ask.
+
+Characters go by their actor's name, and an unlinked token by the token's. If both sides have the same name,
+the user trading for each is added in brackets.
+
 ### What can be traded
 
 Weapons, ammo, armor, clothing, gear, drugs, cyberdecks, programs, cyberware, item upgrades and vehicle items.

@@ -4,7 +4,7 @@ import { ShopSocket } from "../socket.js";
 import { TradeApp } from "../apps/trade-app.js";
 import { TradeDeskApp } from "../apps/trade-desk-app.js";
 import { TradeDesk } from "./trade-desk.js";
-import { canStart, canTrade, publicName } from "./trade-rules.js";
+import { canStart, canTrade, publicName, tellApart } from "./trade-rules.js";
 
 const L = (key, data) => (data ? game.i18n.format(`NEONMARKET.Trade.${key}`, data) : game.i18n.localize(`NEONMARKET.Trade.${key}`));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -211,7 +211,10 @@ export const TradeClient = {
     if (!partners.some((x) => givers.length > 1 || x.uuid !== givers[0].uuid)) return void ui.notifications.warn(L("Error.Nobody"));
     const giver = from ?? givers[0];
     const partner = to ?? partners.find((x) => x.uuid !== giver.uuid);
-    const options = (list, chosen) => list.map((x) => `<option value="${esc(x.uuid)}"${x.uuid === chosen?.uuid ? " selected" : ""}>${esc(publicName(x))}</option>`).join("");
+    const options = (list, chosen) => {
+      const names = tellApart(list.map((x) => ({ name: publicName(x), user: ownerName(x) })));
+      return list.map((x, i) => `<option value="${esc(x.uuid)}"${x.uuid === chosen?.uuid ? " selected" : ""}>${esc(names[i])}</option>`).join("");
+    };
     const picked = await Compat.DialogV2.wait({
       classes: ["neon-market-dialog", "nm-trade-ask"],
       window: { title: L("Title"), icon: "fa-solid fa-right-left" },
@@ -381,6 +384,12 @@ export const TradeClient = {
     return res;
   }
 };
+
+/** The player an actor belongs to, or the GM. */
+function ownerName(actor) {
+  const owners = game.users.filter((u) => !u.isGM && actor.testUserPermission(u, "OWNER"));
+  return (owners.find((u) => u.character?.uuid === actor.uuid) ?? owners[0] ?? Compat.activeGM)?.name ?? "";
+}
 
 async function toActor(target) {
   if (!target) return null;

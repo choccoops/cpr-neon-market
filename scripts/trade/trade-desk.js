@@ -5,7 +5,7 @@ import { planSwap, writeSwap, rollback } from "../item-mover.js";
 import { formatEb } from "../shop-data.js";
 import { ShopSocket } from "../socket.js";
 import { requireAccess } from "../venues.js";
-import { canStart, canTrade, inCombat, publicName, refusal, refusalText, walletProblem, checkOffer, currentOffer, arrivalState, overweight } from "./trade-rules.js";
+import { canStart, canTrade, inCombat, publicName, tellApart, refusal, refusalText, walletProblem, checkOffer, currentOffer, arrivalState, overweight } from "./trade-rules.js";
 
 const L = (key, data) => (data ? game.i18n.format(`NEONMARKET.Trade.${key}`, data) : game.i18n.localize(`NEONMARKET.Trade.${key}`));
 const fail = (key, data) => new Error(L(`Error.${key}`, data));
@@ -66,6 +66,8 @@ export class TradeDesk {
     for (const actor of [a, b]) if (this.forActor(actor.uuid)) throw fail("Busy", { name: publicName(actor) });
 
     const sides = { a: this.#side(a, user), b: this.#side(b, user) };
+    const names = tellApart(SIDES.map((k) => ({ name: sides[k].name, user: sides[k].userName })));
+    SIDES.forEach((k, i) => { sides[k].name = names[i]; });
     const seconds = Math.max(1, Number(setting("tradeTimeout")) || 60);
     const trade = {
       id: foundry.utils.randomID(16), rev: 0, status: "requested", startedBy: { id: user.id, name: user.name },
@@ -268,7 +270,7 @@ export class TradeDesk {
         const state = arrivalState(to, items.map((row) => from.items.get(row.id).toObject()));
         gives[k] = items.map((row) => ({ ...row, state, was: from.items.get(row.id).system?.equipped ?? null }));
       }
-      const landed = await this.#move(a, b, gives, { a: trade.sides.a.offer.eb, b: trade.sides.b.offer.eb }, "Ledger.Traded");
+      const landed = await this.#move(a, b, gives, { a: trade.sides.a.offer.eb, b: trade.sides.b.offer.eb }, "Ledger.Traded", { a: trade.sides.a.name, b: trade.sides.b.name });
       result = { a, b, gives, landed };
     } catch (err) {
       console.warn(`${MODULE_ID} | trade ${trade.id} did not go through`, err);
@@ -285,8 +287,8 @@ export class TradeDesk {
     const { a, b, gives, landed } = result;
     const notes = [];
     for (const [k, to] of [["a", b], ["b", a]]) {
-      if (gives[k].some((row) => row.state === "owned")) notes.push(L("Card.LeftOwned", { name: publicName(to) }));
-      if (gives[k].length && overweight(to)) notes.push(L("Card.Overweight", { name: publicName(to) }));
+      if (gives[k].some((row) => row.state === "owned")) notes.push(L("Card.LeftOwned", { name: trade.sides[other(k)].name }));
+      if (gives[k].length && overweight(to)) notes.push(L("Card.Overweight", { name: trade.sides[other(k)].name }));
     }
     const entry = {
       id: trade.id, at: Date.now(), undone: false, landed, notes,
@@ -308,14 +310,14 @@ export class TradeDesk {
    * Swap eurobucks and items between two actors, undoing every step if one fails.
    * @returns {Promise<{a: object[], b: object[]}>} where what each side gave ended up
    */
-  static async #move(a, b, gives, eb, reason) {
+  static async #move(a, b, gives, eb, reason, names) {
     const user = game.user.name;
     const undo = [];
     const pay = async (from, to, amount) => {
       if (!amount) return;
       CPR.requireFunds(from, amount);
       for (const [actor, delta, partner] of [[from, -amount, to], [to, amount, from]]) {
-        await CPR.changeWealth(actor, delta, L(reason, { name: publicName(partner) }), user);
+        await CPR.changeWealth(actor, delta, L(reason, { name: partner === a ? names.a : names.b }), user);
         undo.push(() => CPR.changeWealth(actor, -delta, game.i18n.localize("NEONMARKET.Ledger.Rollback"), user));
       }
     };
@@ -374,7 +376,7 @@ export class TradeDesk {
     const gives = { a: back(entry.landed.b, a), b: back(entry.landed.a, b) };
     // Only the difference goes back, so that somebody who has spent some isn't asked for more than they gained.
     const net = gaveA.eb - gaveB.eb;
-    await this.#move(a, b, gives, { a: Math.max(0, -net), b: Math.max(0, net) }, "Ledger.Undone");
+    await this.#move(a, b, gives, { a: Math.max(0, -net), b: Math.max(0, net) }, "Ledger.Undone", { a: gaveA.name, b: gaveB.name });
     await this.#saveLog(this.log().map((e) => (e.id === id ? { ...e, undone: true } : e)));
     await this.#card({ ...entry, notes: [], undone: true });
     return { undone: true };

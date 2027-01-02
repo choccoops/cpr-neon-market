@@ -415,6 +415,37 @@ for (const [what, who] of [["create", "j"], ["veto", "j"], ["delete", "v"], ["de
   eq("the operations are registered", res.status, "requested");
 }
 
+/* ---------- names ---------- */
+
+{
+  reset();
+  const { v, j } = table();
+  j.prototypeToken = { name: "V" };
+  j.token = { name: "V" };
+  let id = await open(v, j);
+  eq("an actor goes by its own name, not its prototype token's", TradeDesk.trades.get(id).sides.b.name, "Jackie");
+  await ops.cancel({ id }, player);
+  j.isToken = true;
+  j.token.name = "Masked Man";
+  id = await open(v, j);
+  eq("an unlinked token by the token's", TradeDesk.trades.get(id).sides.b.name, "Masked Man");
+  await ops.cancel({ id }, player);
+  j.token.name = "V";
+  id = await open(v, j);
+  eq("the same name twice: whose is whose", ["a", "b"].map((k) => TradeDesk.trades.get(id).sides[k].name), ["V (Player)", "V (Second)"]);
+  await ops.offer({ id, side: "a", eb: 10 }, player);
+  await both(id);
+  eq("in the ledger and on the card too", [v.system.wealth.transactions.at(-1)[1].includes("V (Second)"), j.system.wealth.transactions.at(-1)[1].includes("V (Player)"), chat[0].content.includes("V (Player) ⇄ V (Second)")], [true, true, true]);
+  await ops.undo({ trade: id }, gmUser);
+  eq("and when undone", v.system.wealth.transactions.at(-1)[1].includes("V (Second)"), true);
+
+  // One player, both characters.
+  j.isToken = false;
+  j.owner = "p1";
+  id = (await ops.request({ fromUuid: v.uuid, toUuid: j.uuid }, player)).id;
+  eq("owning both: open at once, both sides theirs", [TradeDesk.trades.get(id).status, ...["a", "b"].map((k) => TradeDesk.trades.get(id).sides[k].userId)], ["open", "p1", "p1"]);
+}
+
 /* ---------- what each screen does with it ---------- */
 
 {
